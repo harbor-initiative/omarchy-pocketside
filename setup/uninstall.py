@@ -125,6 +125,8 @@ def _run(yes, say):
         if p is not None:
             p.close()           # ends this computer's own adb server first: it may make its key again while it runs
     if p is not None and all(r["status"] == "gone" for r in results if r["kind"] == "phone-pairing"):
+        with contextlib.suppress(OSError):
+            (common.CONFIG / "phone.json").unlink()
         lifecycle.step("adb")
         for sentence in lifecycle.remove_adb_home():
             say(sentence)
@@ -265,9 +267,7 @@ def protected_paths(p, kept):
     """Paths the sweep must leave alone: the adb key (removed on its own, once the phone has forgotten it), the
     held files that could not be saved, and, with the phone out of reach, the phone's serial record."""
     adb = own.adb_home()
-    paths = [adb / ".android", *(adb / rel for rel in ADB_KEY_FILES), *kept]
-    if p is None:
-        paths.append(common.CONFIG / "phone.json")
+    paths = [adb / ".android", *(adb / rel for rel in ADB_KEY_FILES), *kept, common.CONFIG / "phone.json"]
     return [own._joined(x) for x in paths]
 
 
