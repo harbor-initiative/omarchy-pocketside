@@ -893,7 +893,8 @@ class Phone:
 
     def bridge_keys(self):
         """The bridge's own certificate, made on the phone: PEM text. Only the certificate crosses."""
-        code, text = self.sh([f"{sh_assign('CLASSPATH', PDIR + '/bridge.dex')} app_process / Bridge keys"], timeout=30)
+        code, text = self.sh([f"{sh_assign('CLASSPATH', PDIR + '/bridge.dex')} "
+                              f"{sh_assign('POCKETSIDE_DIR', PDIR)} app_process / Bridge keys"], timeout=30)
         word = "CERT" + "IFICATE"
         m = re.search(rf"-----BEGIN {word}-----[A-Za-z0-9+/=\s]+-----END {word}-----", text or "")
         if code != 0 or not m:

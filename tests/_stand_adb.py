@@ -426,6 +426,9 @@ def process_start(pid):
 
 def app_process(st, args):
     if "Bridge" in args and "keys" in args:
+        if not os.environ.get("POCKETSIDE_DIR"):
+            print("POCKETSIDE_DIR missing", file=sys.stderr)
+            return 2
         pem = STATE / "bridge-cert.pem"
         print(pem.read_text() if pem.exists() else "")
         return 0
