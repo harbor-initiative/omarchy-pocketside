@@ -917,11 +917,16 @@ class Phone:
             return "not_listed"
         if matching > 1:
             raise Refused(UNPAIR_MANY, "unpair_many")
-        _, text = self.sh([f"{listing} go"], timeout=30)
+        code, text = self.sh([f"{listing} go"], timeout=30)
         left = re.findall(r"matching (\d+)", text or "")
-        if not left or int(left[-1]) != 0:
-            raise Refused(UNPAIR_BY_HAND, "unpair")
-        return "removed"
+        if left and int(left[-1]) == 0:
+            return "removed"
+        # Removing this computer's own key can drop our adb connection before the phone prints its last count:
+        # the listing line was printed and no refusal came back. Nothing else was removed.
+        if (code is None and re.search(r"listed \d+, matching 1\b", text or "")
+                and "as listed:" not in (text or "") and "as MD5:" not in (text or "")):
+            return "removed"
+        raise Refused(UNPAIR_BY_HAND, "unpair")
 
     # ---------- the app
 
