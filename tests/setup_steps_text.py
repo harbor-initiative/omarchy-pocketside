@@ -15,7 +15,8 @@ import _stand as S  # noqa: E402
 OPENING = ("Pocketside connects this computer with your Android phone. This takes about ten minutes.\n\n"
            "You need:\n"
            "  - your phone beside you, unlocked, on the same Wi-Fi as this computer\n"
-           "  - Tailscale on both, signed in with the same account (on the phone: from the Play Store)\n\n"
+           "  - for Tailscale: Tailscale on both, signed in with the same account (on the phone: from the Play Store)\n"
+           "  - for a local network: both on the same Wi-Fi or local network\n\n"
            "It puts a command, a background service and window rules on this computer, and a helper and a\n"
            "small app on your phone. pocketside uninstall takes everything back.")
 OPEN_ASK = "Press Enter to begin, or Ctrl+C to leave:"
