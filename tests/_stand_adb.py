@@ -452,6 +452,11 @@ def app_process(st, args):
         (folder / "pid").write_text(str(proc.pid))
         return 0
     if "Unpair" in args:
+        cp = os.environ.get("CLASSPATH", "")
+        if cp.startswith(PHONE_DIR + "/"):
+            rel = [x for x in cp[len(PHONE_DIR) + 1:].strip("/").split("/") if x]
+            if ".." in rel or not (STATE / "files").joinpath(*rel).is_file():
+                return 1
         return unpair(st, args[args.index("Unpair") + 1:])
     return 1
 

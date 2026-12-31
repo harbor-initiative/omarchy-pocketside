@@ -1031,8 +1031,8 @@ class Record:
             return "same" if cur == "link" and _sha(os.readlink(dest)) in marks else "changed"
         return "changed"
 
-    def take_back(self, handlers=None, keep=None, keep_paths=(), sweep=True):
-        """Take back every item, last placed first. Each one is checked, removed and checked again. Returns one dict per
+    def take_back(self, handlers=None, keep=None, keep_paths=(), sweep=True, first=()):
+        """Take back every item, last placed first, except items whose kind is in `first`: those go first. Each one is checked, removed and checked again. Returns one dict per
         item: n, kind, what, status (gone, left, failed or kept) and text.
 
         A file or link the person changed comes off the list. A folder, a tree or a line of ours that was left stays
@@ -1048,7 +1048,9 @@ class Record:
             self._keep = set(keep_paths)
             self._sweep = sweep
             try:
-                for item in sorted(rec["items"], key=lambda it: it["n"], reverse=True):
+                ordered = sorted(rec["items"], key=lambda it: it["n"], reverse=True)
+                ordered = [x for x in ordered if x["kind"] in first] + [x for x in ordered if x["kind"] not in first]
+                for item in ordered:
                     if keep(item):
                         out.append(self._outcome(item, "kept", ""))
                         self._keep_add(item)

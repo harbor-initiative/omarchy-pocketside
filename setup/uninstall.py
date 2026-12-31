@@ -120,7 +120,7 @@ def _run(yes, say):
         say(MODEL_COPY.format(size=size_word(size)))
     try:
         results = rec.take_back(handlers=handlers(p, unreached, say), keep=keep_for_later(p),
-                                keep_paths=protected_paths(p, kept))
+                                keep_paths=protected_paths(p, kept), first=("phone-pairing",))
     finally:
         if p is not None:
             p.close()           # ends this computer's own adb server first: it may make its key again while it runs

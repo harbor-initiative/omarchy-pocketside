@@ -62,8 +62,10 @@ Omarchy warns that plugins run unsandboxed with your user permissions. Pocketsid
 rights; only the optional `calls` and `internet` options put system files in place, and only when you run
 `sudo pocketside system calls` or `sudo pocketside system internet` yourself.
 
-After installing, the bar shows a phone with **Set up**. Click it (or run `pocketside setup`) to open setup in a
-terminal. The full guide is [docs/setup.md](docs/setup.md).
+After installing, the bar shows a phone with **Set up**. Click it to open setup in a terminal; before the first
+setup has installed the `pocketside` command, the same terminal can be opened by hand with:
+`python3 -B -I ~/.config/omarchy/plugins/harbor-initiative.pocketside/service/pocketside setup`. After setup,
+`pocketside setup` re-runs it. The full guide is [docs/setup.md](docs/setup.md).
 
 The optional `calls` and `internet` options have extra steps after you switch them on: run `pocketside setup
 calls` or `pocketside setup internet`, then `sudo pocketside system calls` or `sudo pocketside system internet`

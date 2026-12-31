@@ -7,7 +7,10 @@ Pocketside connects this computer with your Android phone. Setup is a guided ter
 minutes. It can be stopped with Ctrl+C at any point; what is done stays, and running `pocketside setup` again
 continues where it stopped. Ctrl+C exits with code 130 and prints no traceback.
 
-Start it from the bar (**Set up** / **Finish setup**) or with `pocketside setup`. Run one step with
+Start it from the bar (**Set up** / **Finish setup**). Before the first setup has installed the `pocketside`
+command, start it by hand with
+`python3 -B -I ~/.config/omarchy/plugins/harbor-initiative.pocketside/service/pocketside setup`; afterwards
+`pocketside setup` runs it. Run one step with
 `pocketside setup STEP` (`computer`, `pair`, `tailscale`, `keys`, `bridge`, `connected`, `choices`, `app`,
 `rights`, `calls`, `internet`, `desktop`, `check`; `calls` and `internet` are optional steps that do nothing
 unless those options are switched on). `pocketside setup --build` builds the phone part from source (needs a JDK
