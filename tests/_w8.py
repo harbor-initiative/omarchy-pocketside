@@ -120,6 +120,12 @@ def install_copy(src, version):
     the plugin folder, and the record marked done. Starts the service through the systemctl stand-in."""
     import common
     import placed
+    vf = Path(src) / "service" / "version.py"
+    if vf.is_file():
+        vt = vf.read_text()
+        if f'VERSION = "{version}"' not in vt:
+            import re as _re
+            vf.write_text(_re.sub(r'VERSION = "[^"]*"', f'VERSION = "{version}"', vt))
     for root in (".config", ".local/share", ".local/state", ".cache", ".local/bin"):
         (home() / root).mkdir(parents=True, exist_ok=True)     # a real home has these before Pocketside comes
     rec = placed.Record()
@@ -298,7 +304,7 @@ def running(version):
 def old_world(box, version="0.1.0"):
     """The installed `version` running on this computer, with its phone's helper and app of that version, the helper
     dialling the service. Returns the copy's folder."""
-    old = make_copy(box.root / ("copy-" + version))
+    old = make_copy(box.root / ("copy-" + version), version=version)
     install_copy(old, version)
     (config() / "adb/.android").mkdir(parents=True, exist_ok=True)
     (config() / "adb/.android/adbkey.pub").write_text(TEST_PUB + "\n")
