@@ -21,7 +21,7 @@ import fetch  # noqa: E402
 import own  # noqa: E402
 import placed  # noqa: E402
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 rel = {"version": VERSION, "file": f"pocketside-phone-{VERSION}.zip", "url": "https://192.0.2.20/x.zip",
        "sha256": "0" * 64, "bytes": 1}
 GOOD = {"bridge.dex": b"dex\n" * 40, "LICENSE": b"licence text\n", "app-unsigned.apk": b"apk\n" * 30,

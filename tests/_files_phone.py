@@ -48,7 +48,7 @@ class Phone(L.Peer):
         raw = socket.create_connection(("127.0.0.1", self.box.port), 3)
         raw.settimeout(10)
         sock = self.box.tls(str(self.cert), str(self.key)).wrap_socket(raw, server_hostname=None)
-        sock.sendall(json.dumps({"v": 1, "proto": 1, "version": "0.1.0", "who": self.who, "stream": "data",
+        sock.sendall(json.dumps({"v": 1, "proto": 1, "version": "0.1.1", "who": self.who, "stream": "data",
                                  "ticket": ticket, "boot": "test-boot"}).encode() + b"\n")
         return sock
 

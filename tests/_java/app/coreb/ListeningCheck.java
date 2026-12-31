@@ -20,7 +20,7 @@ public final class ListeningCheck {
 
     public static void main(String[] args) throws Exception {
         try {
-            FakeContext ctx = new FakeContext("0.1.0");
+            FakeContext ctx = new FakeContext("0.1.1");
             List<Boolean> heard = Collections.synchronizedList(new ArrayList<>());
             List<Link> links = Collections.synchronizedList(new ArrayList<>());
             List<Thread> threads = Collections.synchronizedList(new ArrayList<>());

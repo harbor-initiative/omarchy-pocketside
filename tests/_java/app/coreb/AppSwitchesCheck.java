@@ -38,7 +38,7 @@ public final class AppSwitchesCheck {
 
     public static void main(String[] args) throws Exception {
         try {
-            FakeContext ctx = new FakeContext("0.1.0");
+            FakeContext ctx = new FakeContext("0.1.1");
             PackageManager pm = manager(ctx);
             Switches sw = new Switches(ctx);
             List<String> all = Arrays.asList("apps", "camera", "quiet", "ring");

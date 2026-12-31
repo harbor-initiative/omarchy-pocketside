@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "harbor-initiative.pocketside",
   "name": "Pocketside",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "HARBOR Initiative",
   "license": "LicenseRef-MITNC-1.1",
   "description": "Shows your Android phone in the bar: battery, alerts, screen, sound and shared files, on this computer.",

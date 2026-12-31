@@ -47,19 +47,25 @@ Before proposing a pull request, read every changed line and check that no priva
 - The computer side uses only the **Python standard library** (`python3 -I`). Do not add a pip package. The
   installed programs Pocketside needs (scrcpy, adb, openssl, avahi, wl-clipboard, tailscale) are listed in the
   README and used as installed programs; options list their own optional packages in [docs/options.md](docs/options.md).
+  `tailscale` is the default link transport and is still checked by setup in LAN mode, though LAN mode itself needs
+  no Tailscale account/phone app; the optional `qrencode` program only draws the LAN pairing QR in the terminal
+  when installed and UFW is only needed for the optional `sudo pocketside system link` firewall rule.
 - The phone side compiles against the pinned JDK, Android build-tools and platform in `phone/versions` (Google's
   official SDK plus our small stand-ins for unpublished classes). Do not add a dependency that is not pinned
   there.
 - The bar uses Omarchy's and Quickshell's QML API. Do not copy Omarchy source; use the documented parts in
   `bar/OPTIONS.md`. No font, icon art or binary is added to the repository except `preview.png`.
 - No symlinks; no writes into the plugin folder at run time (a write there reloads the bar).
+- Never put a real LAN address, hostname, pairing token, QR link, certificate fingerprint or `pair.json` content in
+  a test fixture, log, screenshot or commit; use made-up documentation addresses and tokens.
 
 ## Tests
 
 Tests run sealed: `tests/run` runs each test in `tests/sealed.sh` (no network, empty home, no desktop or session
 bus, repository read-only, one temporary folder). The product contains no test switch, environment variable or
-path; tests set the XDG variables and `HOME` and put stand-ins for `adb`, `scrcpy`, `tailscale`, `omarchy-*` and
-`hyprctl` first on `PATH`, and start the service through `tests/_service.py`.
+path; tests set the XDG variables and `HOME` and put stand-ins for `adb`, `scrcpy`, `tailscale`, `ufw`, `ip`,
+`omarchy-*` and `hyprctl` first on `PATH`, and start the service through `tests/_service.py`. LAN transport,
+QR payload/enrollment and the `system link` firewall part have sealed tests (no real phone, network or root).
 
 ```
 python3 -I -B tests/run --quick     # the quick sealed tests (about a minute)

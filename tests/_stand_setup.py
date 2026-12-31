@@ -65,7 +65,7 @@ def publish(st):
     up = helper_running(st)
     phone = {"name": st.get("model"), "model": st.get("model"), "connected": up, "bridge": up,
              "app": bool(st.get("app_up")) and up, "battery": 80, "charging": False, "locked": st.get("locked")}
-    body = {"v": 1, "time": int(time.time()), "version": "0.1.0", "proto": 1, "phone": phone,
+    body = {"v": 1, "time": int(time.time()), "version": "0.1.1", "proto": 1, "phone": phone,
             "screen": {"state": "closed", "error": None}, "needs": None, "ready": [], "broken": [], "on": {}}
     tmp = folder / "state.json.tmp"
     tmp.write_text(json.dumps(body))
@@ -182,8 +182,9 @@ def receive(st, args):
     got = options(args)
     host, port, cert = got.get("host", ""), got.get("port", ""), got.get("cert", "")
     try:
-        ipaddress.IPv4Address(host)
-        in_tailnet = ipaddress.IPv4Address(host) in ipaddress.IPv4Network("100.64.0.0/10")
+        addr = ipaddress.IPv4Address(host)
+        in_tailnet = any(addr in ipaddress.IPv4Network(net) for net in
+                         ("100.64.0.0/10", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
         base64.b64decode(cert, validate=True)
     except ValueError:
         in_tailnet, cert = False, ""
@@ -245,7 +246,7 @@ def app_process(st, args):
     return base.app_process(st, args)
 
 
-APP_CODE_NOW = 100          # the version code of this copy's app: 0.1.0 as phone/build.sh counts it
+APP_CODE_NOW = 101          # the version code of this copy's app: 0.1.1 as phone/build.sh counts it
 
 
 def phone(name, args):

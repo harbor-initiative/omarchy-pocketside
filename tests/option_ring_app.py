@@ -39,6 +39,7 @@ public abstract class Context {
     public abstract <T> T getSystemService(Class<T> serviceClass);
     public abstract Intent registerReceiver(BroadcastReceiver receiver, IntentFilter filter);
     public abstract void unregisterReceiver(BroadcastReceiver receiver);
+    public int checkSelfPermission(String permission) { return -1; }
     public ContentResolver getContentResolver() { throw new UnsupportedOperationException("getContentResolver"); }
     public ComponentName startForegroundService(Intent service) { throw new UnsupportedOperationException("startForegroundService"); }
     public boolean stopService(Intent service) { return false; }

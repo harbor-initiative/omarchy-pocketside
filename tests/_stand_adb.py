@@ -301,7 +301,8 @@ def phone(name, args):
             code = version_code(STATE / "apps" / PKG / "base.apk") if st["installed"] else None
             if code is not None:
                 print(f"    versionCode={code} minSdk=26 targetSdk=35")
-            for perm in ("android.permission.POST_NOTIFICATIONS",):
+            for perm in ("android.permission.POST_NOTIFICATIONS",
+                         "android.permission.ACCESS_LOCAL_NETWORK"):
                 print(f"    {perm}: granted={'true' if perm in st['granted'] else 'false'}")
         return 0
     if name == "app_process":
@@ -345,7 +346,10 @@ def pm(st, args):
             print(f"package:{STATE / 'apps' / args[1] / 'base.apk'}")
         return 0
     if args[:1] == ["grant"] and st["installed"] and not refused(st, "notifications"):
-        st["granted"].append(args[2])
+        if args[2] == "android.permission.ACCESS_LOCAL_NETWORK" and refused(st, "local_network"):
+            return 1
+        if args[2] not in st["granted"]:
+            st["granted"].append(args[2])
         save(st)
         return 0
     if args[:1] == ["revoke"]:

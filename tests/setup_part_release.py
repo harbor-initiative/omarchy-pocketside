@@ -31,7 +31,7 @@ import setup as SU  # noqa: E402
 import sign  # noqa: E402
 from placed import Refused  # noqa: E402
 
-PART = "0.1.0"
+PART = "0.1.1"
 
 
 def release_error(root, **kw):
@@ -65,7 +65,7 @@ try:
     S.check("a release file that does not parse: the sentence says it is damaged",
             release_error(root) == fetch.RELEASE_BAD, release_error(root))
     (root / "service").mkdir()
-    (root / "service" / "version.py").write_text('VERSION = "0.1.0"\n')
+    (root / "service" / "version.py").write_text('VERSION = "0.1.1"\n')
     (root / "phone" / "release.json").unlink()
     rel = fetch.release(root, build=True)
     S.check("--build without the release file: the archive is named from this copy's version, with no sum",
@@ -128,8 +128,8 @@ try:
 
     # an app of ours on the phone is replaced only when it is older than this version
     S.check("the app is replaced only when an older one is on the phone",
-            SU.app_plan(100, 100) == "keep" and SU.app_plan(99, 100) == "replace" and SU.app_plan(101, 100) == "keep",
-            [SU.app_plan(100, 100), SU.app_plan(99, 100), SU.app_plan(101, 100)])
+            SU.app_plan(101, 101) == "keep" and SU.app_plan(99, 101) == "replace" and SU.app_plan(102, 101) == "keep",
+            [SU.app_plan(101, 101), SU.app_plan(99, 101), SU.app_plan(102, 101)])
 
     # the key file of setup is private from its first byte
     seen = []

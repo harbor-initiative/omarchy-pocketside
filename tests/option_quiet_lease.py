@@ -23,7 +23,7 @@ TIMEOUT = 120
 CHECK_LINE = re.compile(r"checks (\d+) passed, (\d+) failed")
 REPLACED = {
     "app/NotificationManager.java", "app/PendingIntent.java", "content/ContentResolver.java",
-    "content/SharedPreferences.java", "os/SystemClock.java",
+    "content/SharedPreferences.java", "os/SystemClock.java", "provider/Settings.java",
     "service/notification/NotificationListenerService.java",
 }
 

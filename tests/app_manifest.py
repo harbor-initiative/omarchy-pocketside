@@ -37,8 +37,8 @@ REPO = HERE.parent
 ROOT = Path(os.environ.get("PK_REPO") or REPO)
 BUILD = Path(os.environ.get("PK_BUILD") or ROOT / "phone/build.sh")
 PACKAGE = "io.github.harbor_initiative.pocketside"
-PERMISSIONS = {"INTERNET", "ACCESS_NETWORK_STATE", "WAKE_LOCK", "FOREGROUND_SERVICE",
-               "FOREGROUND_SERVICE_SPECIAL_USE", "POST_NOTIFICATIONS"}
+PERMISSIONS = {"INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_LOCAL_NETWORK", "CHANGE_NETWORK_STATE",
+               "WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_SPECIAL_USE", "POST_NOTIFICATIONS"}
 SPECIAL_USE = 0x40000000          # FOREGROUND_SERVICE_TYPE_SPECIAL_USE
 LISTENER_PERMISSION = "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"   # the system's, not a permission asked for
 
@@ -178,19 +178,20 @@ def manifest_checks(apk):
     kinds = {}
     for i in children(elements, app):
         kinds.setdefault(elements[i]["name"], []).append(i)
-    L.check("the application has one activity, three services, three receivers, one provider and nothing else",
-            sorted(kinds) == ["activity", "provider", "receiver", "service"] and len(kinds["activity"]) == 1
+    L.check("the application has two activities, three services, three receivers, one provider and nothing else",
+            sorted(kinds) == ["activity", "provider", "receiver", "service"] and len(kinds["activity"]) == 2
             and len(kinds["service"]) == 3 and len(kinds["receiver"]) == 3 and len(kinds["provider"]) == 1,
             {k: len(v) for k, v in kinds.items()})
+    activities = {elements[i]["attrs"].get("name"): i for i in kinds.get("activity", [])}
     services = {elements[i]["attrs"].get("name"): i for i in kinds.get("service", [])}
     receivers = {elements[i]["attrs"].get("name"): i for i in kinds.get("receiver", [])}
     providers = {elements[i]["attrs"].get("name"): i for i in kinds.get("provider", [])}
-    if (kinds.get("activity") and set(services) == {".Send", ".Listener", ".Ring"}
+    if (set(activities) == {".Share", ".PairActivity"} and set(services) == {".Send", ".Listener", ".Ring"}
             and set(receivers) == {".Setup", ".Quiet", ".Filming$Stop"} and set(providers) == {".Door"}):
-        share = elements[kinds["activity"][0]]
+        share = elements[activities[".Share"]]
         L.check("the share entry is .Share and is seen from other apps",
                 share["attrs"].get("name") == ".Share" and share["attrs"].get("exported") == "true", share["attrs"])
-        filters = children(elements, kinds["activity"][0], "intent-filter")
+        filters = children(elements, activities[".Share"], "intent-filter")
         actions = {elements[i]["attrs"].get("name") for f in filters for i in children(elements, f, "action")}
         categories = {elements[i]["attrs"].get("name") for f in filters for i in children(elements, f, "category")}
         data = [elements[i]["attrs"].get("mimeType") for f in filters for i in children(elements, f, "data")]
@@ -198,6 +199,22 @@ def manifest_checks(apk):
                 actions == {"android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE"}
                 and categories == {"android.intent.category.DEFAULT"} and data == ["*/*"],
                 (actions, categories, data))
+        pair = elements[activities[".PairActivity"]]
+        pair_filters = children(elements, activities[".PairActivity"], "intent-filter")
+        pair_actions = {elements[i]["attrs"].get("name") for f in pair_filters
+                        for i in children(elements, f, "action")}
+        pair_categories = {elements[i]["attrs"].get("name") for f in pair_filters
+                           for i in children(elements, f, "category")}
+        pair_schemes = {elements[i]["attrs"].get("scheme") for f in pair_filters
+                        for i in children(elements, f, "data")}
+        pair_hosts = {elements[i]["attrs"].get("host") for f in pair_filters
+                      for i in children(elements, f, "data")}
+        L.check("the pairing entry is .PairActivity, seen from other apps, and takes pocketside://pair links",
+                pair["attrs"].get("name") == ".PairActivity" and pair["attrs"].get("exported") == "true"
+                and pair_actions == {"android.intent.action.VIEW"}
+                and pair_categories == {"android.intent.category.DEFAULT", "android.intent.category.BROWSABLE"}
+                and pair_schemes == {"pocketside"} and pair_hosts == {"pair"},
+                (pair["attrs"], pair_actions, pair_categories, pair_schemes, pair_hosts))
         send = elements[services[".Send"]]
         L.check("the sending service is .Send, not seen from other apps, with the special-use type",
                 send["attrs"].get("name") == ".Send" and send["attrs"].get("exported") == "false"

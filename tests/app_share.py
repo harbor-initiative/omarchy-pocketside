@@ -32,7 +32,10 @@ SRC = APP / "src/io/github/harbor_initiative/pocketside"
 MIN_CHECKS = 64
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 # the names that are not sentences: the app's name, the menu's name and the channels' names
-NOT_SENTENCES = {"app_name", "share_target", "channel_sending", "channel_failed"}
+NOT_SENTENCES = {"app_name", "share_target", "channel_sending", "channel_failed",
+                 "pair_title", "pair_paste_hint", "pair_button", "pair_allow", "pair_settings",
+                 "pair_permission_granted", "pair_permission_needed",
+                 "pair_replace_title", "pair_replace_message", "pair_replace_yes", "pair_replace_no"}
 # pieces put around a person's own words in the alerts (Alerts.java), not sentences of their own
 PIECES = {"you_wrote", "from_person", "other_profile"}
 ARGUMENTS = {"too_many": 1, "sending_count": 2}  # the %1$d placeholders, and the numbers the code gives them

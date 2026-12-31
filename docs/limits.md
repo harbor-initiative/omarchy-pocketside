@@ -7,10 +7,15 @@ not expect. Where a feature works only under conditions, they are here.
 
 - **One phone, one computer.** Pocketside has only ever run on one Android phone with Android 17 and one Omarchy
   computer. Other phones are **untested**, including other makers and other Android versions on a real phone.
+- **LAN transport and QR pairing** are implemented and covered by sealed tests. The product QR pairing flow and
+  the Android 17 local-network permission flow were validated on a real phone. A full setup/bridge run over LAN
+  and long background use have **not yet run on a real phone**. There is no mDNS/NSD discovery for the link and
+  the app has no camera QR scanner.
 - **Android 14 or newer** is required for the core. Real Android 14 and 15 are untested; the code was compiled
   against their Android versions and checked against Android's sources, and the stand-ins exercise it.
 - **Omarchy 4.5+** is required. It was built on 4.6.3; **4.5 is untested**.
-- **One computer per phone.** Pairing a second phone/computer takes the pairing away, so setup asks.
+- **One computer per phone.** Pairing a second phone/computer takes the pairing away, so setup asks (in LAN mode
+  both the computer's setup step and the phone screen ask before replacing the existing pairing).
 - **English only.** The phone app's rules match English words and some command output is parsed from English
   `dumpsys`; other phone languages are untested.
 - **A home folder with non-ASCII names or spaces is untested**, including setup, update, uninstall and the
@@ -20,26 +25,72 @@ not expect. Where a feature works only under conditions, they are here.
   and the computer is unlocked once. Alerts come back without that.
 - **scrcpy 5.0.1** is the tested version. Another version works, but setup and `pocketside check` say "not tested
   with this version".
-- **Phone part release:** `phone/release.json` names `pocketside-phone-0.1.0.zip` (485,488 bytes) in the `v0.1.0`
-  release; setup/update download it over HTTPS and check its size, SHA-256 and `SHA256SUMS`. Building locally
+- **Phone part release:** `phone/release.json` names `pocketside-phone-0.1.1.zip` (507,196 bytes, SHA-256
+  `8b7b8f42…1fcdb25`) in the `v0.1.1` release; setup/update download it over HTTPS and check its size, SHA-256 and `SHA256SUMS`. Building locally
   with `pocketside setup --build` needs a JDK and Android SDK you install yourself.
 
 ## Pairing and access
 
-- **Pair only on a network you trust.** A paired computer has full control of the phone with developer rights.
-- **The pairing identity is not cryptographically pinned.** Setup shows the address, serial and model the phone
-  announces over the local network (mDNS is unauthenticated) and asks you to check it is your phone before typing
-  the six digits. The code is checked by `adb`'s SPAKE2 pairing; later connections compare the phone's answer with
-  the announced serial, not with a value pinned at pairing. Another device on the LAN can announce the same
-  services, so check the shown address/serial/model and pair only on a trusted network.
-- Pairing uses the local network (mDNS + adb pairing), not Tailscale; both devices must be on the same Wi-Fi for
-  pairing and for starting the phone's helper. The link itself uses Tailscale.
+- **Wireless-debugging pairing is trusted-network only.** A paired computer has full control of the phone with
+  developer rights. Setup shows the address, serial and model the phone announces over the local network (mDNS is
+  unauthenticated) and asks you to check it is your phone before typing the six digits. The code is checked by
+  `adb`'s SPAKE2 pairing; later connections compare the phone's answer with the announced serial, not with a
+  value pinned at pairing. Another device on the LAN can announce the same services, so check the shown
+  address/serial/model and pair only on a trusted network.
+- **adb pairing still uses the local network** (mDNS + adb pairing), not Tailscale; both devices must be on the
+  same Wi-Fi for pairing and for starting the phone's helper. This is still true when the LAN transport is
+  chosen: LAN mode adds QR enrollment for the app's link certificate, it does not remove the adb/Wireless
+  debugging setup steps.
+- **LAN transport is opt-in.** `settings.json` `link` defaults to `tailscale`; choosing `lan` is explicit (first
+  setup question or `pocketside set link lan`). There is no automatic selection and no mDNS/NSD discovery for the
+  link: the listener does not advertise, and the phone uses the address stored from the pairing link. If the
+  computer's LAN address changes, rerun setup and a new LAN pairing link to update the phone.
+- **Same local network only.** In LAN mode the phone and computer must be on the same local network (Wi-Fi or a
+  cable on the same LAN). AP/client isolation, guest VLANs and firewall rules at the router block the connection;
+  the failure is a timeout, not a different route. LAN mode does not traverse the internet, and there is no Wi-Fi
+  Direct/NFC/Bluetooth link fallback. Allowed listener addresses are IPv4 RFC1918 (`10/8`, `172.16/12`,
+  `192.168/16`) and link-local (`169.254/16`) only; loopback, Tailscale/CGNAT (`100.64/10`), public addresses,
+  the wildcard address and virtual interfaces (Tailscale, Docker, bridges, veth, tun/tap, WireGuard, etc.) are
+  excluded. The listener binds only the first usable address (default-route interface preferred), not every
+  interface.
+- **LAN firewall.** A default UFW input policy drops port 47561 silently. Setup does not add a rule; in LAN mode
+  run `sudo pocketside system link` in a terminal (it needs UFW, `link=lan`, a valid port, and an RFC1918/link-local
+  address on a non-virtual interface). It adds one `allow in on IFACE proto tcp to any port PORT comment
+  pocketside:link` rule and records `/etc/pocketside/link-rule` (root 600) as a root item. Because it is
+  interface- and port-scoped, changing your LAN interface or port requires `sudo pocketside system link --undo`
+  then `sudo pocketside system link`; the old rule is not updated automatically. If UFW is missing or refuses,
+  nothing is changed and it says so. Uninstall refuses while the root marker is recorded and names the undo.
+- **Android 17 local-network permission.** The app declares and checks `ACCESS_LOCAL_NETWORK` (shown in settings as
+  Nearby devices) before opening a socket to an RFC1918 LAN address on Android 17+. Pairing's permission prompt or
+  denial explanation appears before any socket; a denied permission pairs nothing. Setup also gives/checks the
+  permission through adb in LAN mode and `pocketside check` expects it; if the phone refuses, setup names the taps
+  "Settings > Apps > Pocketside > Permissions > Nearby devices". Revoking it in Android settings stops the app's
+  LAN dial; the app reports the permission state rather than pretending the link works. The app permission gate
+  does not apply to the adb-shell helper in code; the helper's Android 17 LAN behavior was not exercised by a full
+  setup/bridge run on a real phone.
+- **No discovery or background service for LAN.** The LAN transport adds no mDNS/NSD advertisement and no
+  foreground service. It does not keep the app process alive or run in the background on its own; if Android stops
+  the app, the app reconnects when it runs again. The phone helper still runs under adb shell and depends on
+  Wireless debugging staying on (a phone restart stops it until Wireless debugging is on, the same network is
+  reachable, and the computer is unlocked once).
+- **One phone and one computer.** A second phone is refused unless you confirm taking the pairing over: in LAN
+  mode the host's setup asks before a pin is replaced and the phone asks before forgetting its current computer;
+  cancelling changes nothing. There is no separate "revoke" command: replacing the pinned phone certificate in
+  setup or uninstalling removes the pins (`app.crt`, `bridge.crt`). A removed or replaced pin no longer connects.
+  QR tokens are single-use, short-lived (issued with a 10-minute expiry; setup waits 5 minutes and then clears it)
+  and wrong/expired tokens are refused.
 - **Key file modes:** Setup creates its TLS, signing and adb keys mode 600 and sets an existing link key and adb
   key to 600 when it uses them (the signing tool refuses a readable key). The service loads the link key without
   re-checking its mode; keep `~/.config/pocketside/link/computer.key` and `adb/.android/adbkey` mode 600 if you
-  copy or restore them.
-- **Tailscale is required on both**, signed in with the same account. There is no home-network-only mode.
-- **One phone**; a second phone is refused unless you confirm taking the pairing over.
+  copy or restore them. `host.id`, `pair.json`, `pair-phone.crt` and `app.crt` are mode 600.
+- **Tailscale is the default transport, not required in LAN mode.** Tailscale on both devices signed in with the
+  same account is required for the default transport; setup skips the `tailscale` package check in LAN mode. The
+  `internet` option still requires Tailscale on both even when `link` is `lan` (install it for that option).
+- **LAN QR payload limits.** Setup emits one `ep=IPv4:port` endpoint (the first LAN address); the phone parser
+  accepts 1-4 ordered endpoints and stores the list, but the current app link and helper dial the stored first
+  host/port only (no endpoint failover or automatic refresh). The phone app has no built-in camera QR scanner; the
+  link can be opened by the phone's camera/QR app as a `pocketside://pair` deep link or pasted into the app's
+  Connect screen.
 - Taking this computer off the phone's list of paired devices works only on exactly one match; otherwise uninstall
   names the entry to remove by hand. Other Android versions were not tried for that removal.
 - **Developer options and Wireless debugging** are turned off by you on the phone after uninstall; Pocketside
@@ -341,8 +392,9 @@ not expect. Where a feature works only under conditions, they are here.
 
 ### `internet` — Phone internet
 
-- Needs Tailscale on both, NetworkManager, UFW (or the route stays off with a sentence), and root system files
-  installed by `sudo pocketside system internet` (password and a terminal required, because first install prints
+- Needs Tailscale on both (even when the link transport is LAN), NetworkManager, UFW (or the route stays off with
+  a sentence), and root system files installed by `sudo pocketside system internet` (password and a terminal
+  required, because first install prints
   the beacon secret once). To test whether the computer has internet, while the option is on it requests Google's
   connectivity-check URL `http://connectivitycheck.gstatic.com/generate_204` (plain HTTP) and Cloudflare's trace URL
   `https://1.1.1.1/cdn-cgi/trace` (HTTPS), which reveal the computer's IP address to those services; nothing is

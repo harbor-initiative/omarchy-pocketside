@@ -76,7 +76,11 @@ def escape_popup(text):
 
 
 TAILNET = ipaddress.ip_network("100.64.0.0/10")
-ALLOWED_NETS = [TAILNET]           # the listener binds only to a tailnet address in one of these
+ALLOWED_NETS = [TAILNET]           # Tailscale's listener binds only to a tailnet address in one of these
+# LAN binds only explicit local addresses: RFC1918 and link-local. Never loopback, CGNAT/tailnet or public.
+LAN_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")]
+_VIRTUAL_IFACE = ("lo", "tailscale", "wg", "docker", "br-", "virbr", "veth", "tun", "tap", "podman", "cni", "zt",
+                  "utun")
 ROUTES = Path("/proc/net/route")   # the kernel's routing table, and the network devices, for network_kind
 SYS_NET = Path("/sys/class/net")
 # the sentences the link gives the user, by code
@@ -85,6 +89,7 @@ LINK_TEXT = {
     "bridge_down": "Your phone's screen needs a restart of Pocketside. Join your home Wi-Fi or choose Reconnect.",
     "wireless_debugging": "Turn on Wireless debugging on your phone, on the same Wi-Fi.",
     "tailscale_off_here": "Tailscale is off on this computer.",
+    "lan_off_here": "This computer has no local network address. Connect it to Wi-Fi or a cable.",
     "wrong_cert": "A device that isn't your phone tried to connect. Nothing was shared.",
     "setup": "Set up Pocketside.",
     "phone_old": "Your phone's copy of Pocketside needs an update. Run pocketside update.",
@@ -113,8 +118,15 @@ FORMS = {
     "listening": "listening on the Tailscale address",
     "not_listening": "Tailscale is off here, waiting",
     "not_tailnet": "not listening: the address is not on the tailnet",
+    "listening_lan": "listening on the local network address",
+    "not_listening_lan": "no local network address, waiting",
     "listen_failed": "cannot listen yet ({}), will retry",
     "connected": "phone connected",
+    "pairing_issued": "pairing token issued",
+    "pairing_expired": "pairing token expired",
+    "pairing_used": "pairing token used, phone paired",
+    "pairing_replaced": "pairing token used, phone replaced",
+    "pairing_refused": "pairing refused: {}",
     "disconnected": "phone disconnected: {}",
     "missed": "phone missed {} pings, dropping the link",
     "refused": "refused a connection: {}",
@@ -267,6 +279,67 @@ def own_address(text):
 
 def tailscale_ip():
     return own_address(out("tailscale", "status", "--json", "--peers=false")[1])
+
+
+def lan_addresses():
+    """This computer's usable IPv4 LAN addresses from the kernel's view: RFC1918/link-local only, no loopback,
+    Tailscale/CGNAT or public address, no virtual interface, deduplicated and in a stable order (the default-route
+    interface first, then by interface and address). Empty when there is none."""
+    ok, text = out("ip", "-4", "-o", "addr", "show", "scope", "global")
+    if not ok:
+        return []
+    default = default_route_device()
+    found = {}
+    for line in text.splitlines():
+        cols = line.split()
+        if "inet" not in cols:
+            continue
+        at = cols.index("inet")
+        if at + 1 >= len(cols) or not cols or not cols[0].endswith(":"):
+            continue
+        iface = cols[1].split("@")[0] if len(cols) > 1 else ""
+        if not iface or iface.startswith(_VIRTUAL_IFACE):
+            continue
+        try:
+            ip = ipaddress.ip_interface(cols[at + 1]).ip
+        except ValueError:
+            continue
+        if ip.version != 4 or ip.is_loopback or ip.is_unspecified or ip in TAILNET:
+            continue
+        if not any(ip in net for net in LAN_NETS):
+            continue
+        found.setdefault(str(ip), (iface, ip))
+    ordered = sorted(found.values(), key=lambda x: (x[0] != default, x[0], int(x[1])))
+    seen = set()
+    result = []
+    for _, ip in ordered:
+        if str(ip) not in seen:
+            seen.add(str(ip))
+            result.append(str(ip))
+    return result
+
+
+def link_addresses(transport):
+    """The addresses the chosen transport listens on: the tailnet address, or the LAN addresses; empty if unavailable."""
+    if transport == "lan":
+        return lan_addresses()
+    if transport == "tailscale":
+        ip = tailscale_ip()
+        return [ip] if ip else []
+    return []
+
+
+HOST_ID = re.compile(r"[0-9a-f]{16}")
+
+
+def host_id(folder=None):
+    """This computer's opaque 16-hex installation id, or "" when the file is missing or malformed."""
+    path = (Path(folder) if folder is not None else LINK) / "host.id"
+    try:
+        text = path.read_text().strip()
+    except OSError:
+        return ""
+    return text if HOST_ID.fullmatch(text) else ""
 
 
 def set_up():

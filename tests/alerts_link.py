@@ -30,7 +30,7 @@ def alert(n, title="Ana", text="Lunch at noon?", pkg="com.example.chat", **more)
 
 def app_line(boot):
     """The app's first line with its own start id: an app that was restarted."""
-    return json.dumps({"v": 1, "proto": 1, "version": "0.1.0", "who": "app", "stream": "control",
+    return json.dumps({"v": 1, "proto": 1, "version": "0.1.1", "who": "app", "stream": "control",
                        "boot": boot}).encode() + b"\n"
 
 

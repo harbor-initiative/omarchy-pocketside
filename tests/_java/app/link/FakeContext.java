@@ -35,6 +35,8 @@ class FakeContext extends Context {
     /** Every service started, in order. Each is run at once, as Android starts it, when runServices is set. */
     final List<Intent> started = Collections.synchronizedList(new ArrayList<>());
     volatile boolean runServices = true;
+    /** Whether Android has granted ACCESS_LOCAL_NETWORK to this phone (Android 17). */
+    volatile boolean localNetwork;
     /** Makes SharedPreferences.Editor.commit() answer false: a write the phone refused. */
     static volatile boolean commitFails;
     /** Called with a key before an editor stores it: a test holds one write while another runs. */
@@ -65,6 +67,12 @@ class FakeContext extends Context {
     }
 
     @Override public ContentResolver getContentResolver() { return resolver; }
+
+    @Override public int checkSelfPermission(String permission) {
+        if ("android.permission.ACCESS_LOCAL_NETWORK".equals(permission))
+            return localNetwork ? 0 : -1;
+        return -1;
+    }
 
     /** The words of res/values, as the phone has them (Texts.java, written by the driver for each run). */
     @Override public String getString(int resId, Object... formatArgs) {

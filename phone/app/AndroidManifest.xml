@@ -6,6 +6,10 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <!-- lets the connection see when the network changes, so that it is tried again -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <!-- Android 17: lets the app reach the user's own computer on their local network -->
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
+  <!-- lets a nearby-device foreground service start on Android 14 and later -->
+  <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
   <!-- keeps the phone awake while a share is sent -->
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <!-- the sending runs as a foreground service, so that it goes on with the screen off -->
@@ -28,6 +32,15 @@
         <action android:name="android.intent.action.SEND_MULTIPLE"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <data android:mimeType="*/*"/>
+      </intent-filter>
+    </activity>
+    <!-- pairs this phone to the computer from a QR link or a pasted link -->
+    <activity android:name=".PairActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="pocketside" android:host="pair"/>
       </intent-filter>
     </activity>
     <!-- sends the shares, one after the other; only this app starts it -->

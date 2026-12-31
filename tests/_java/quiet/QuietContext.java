@@ -26,7 +26,7 @@ final class QuietContext extends Context {
     final Map<String, MapPrefs> prefs = new HashMap<>();
     final PowerManager power = new PowerManager();
     final ConnectivityManager connectivity = new ConnectivityManager();
-    final PackageManager packages = new PackageManager("0.1.0");
+    final PackageManager packages = new PackageManager("0.1.1");
     final ContentResolver resolver = new ContentResolver();
     final List<BroadcastReceiver> receivers = Collections.synchronizedList(new ArrayList<>());
 

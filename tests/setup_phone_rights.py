@@ -85,4 +85,20 @@ S.check("sensitive: on SDK 34 the right does not exist here (None), nothing set"
         p.give("sensitive") is None and p.take("sensitive") is None)
 box.stand_phone(sdk=35)
 
+# local network permission: granted with pm grant and verified; refused stays refused with the taps
+box.stand_phone(sdk=37, installed=phone.PKG, granted=[], refuse=[])
+p.connect()
+S.check("local_network: not given at first", p.has("local_network") is False)
+S.check("local_network: given with pm grant and verified", p.give("local_network") is True
+        and p.has("local_network") is True and any(
+            "pm grant" in (c.get("stdin") or "") and phone.LOCAL in (c.get("stdin") or "")
+            for c in box.calls()))
+S.check("local_network: taken back and verified", p.take("local_network") is True
+        and p.has("local_network") is False)
+box.stand_phone(refuse=["local_network"])
+S.check("local_network: a phone that refuses says False and is not assumed granted",
+        p.give("local_network") is False and p.has("local_network") is False)
+S.check("local_network: exact tap instructions are named", "Nearby devices" in phone.TAPS["local_network"])
+box.stand_phone(refuse=[])
+
 S.finish()

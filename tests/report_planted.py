@@ -27,7 +27,10 @@ ARGS = {
     "restarting": ("lock",), "option_note": ("lock", "try", "opened"),
     "part_off": ("screen", "missing"), "option_broken": ("lock", "needs"), "impossible": ("lock",),
     "part_fault": ("screen", "start", "ValueError"), "name_taken": ("alert", "files"), "listening": (),
-    "not_listening": (), "not_tailnet": (), "listen_failed": ("EADDRNOTAVAIL",), "connected": (),
+    "not_listening": (), "not_tailnet": (), "listening_lan": (), "not_listening_lan": (),
+    "listen_failed": ("EADDRNOTAVAIL",), "connected": (),
+    "pairing_issued": (), "pairing_expired": (), "pairing_used": (), "pairing_replaced": (),
+    "pairing_refused": ("token",),
     "disconnected": ("closed_by_phone",), "missed": (3,), "refused": ("wrong_certificate",),
     "refused_more": ("wrong_certificate", 4), "no_answer": ("hello", 3), "proto_other": (99, 1),
     "recover": ("bridge_down",), "recover_skipped": ("locked_or_unknown",),
@@ -79,6 +82,8 @@ PLANTED_LINES = [
     "no answer to sample within 5 s",                 # a planted word in a verb's place
     "option lock is EXAMPLE0001",                         # a serial in a switch's place
     "refused a connection: 100.64.0.7",               # a tailnet address
+    "listening on the local network address 192.168.20.5",   # an address in a LAN line
+    "no local network address, waiting at 10.0.0.2",  # an address in the LAN-off line
     "pop-ups are off: someone@example.org",                # an address in a closed word's place
     "alert text: your login code is 482913",            # an alert's text and a login code
     "com.example.bank alert shown",                     # an alert's package
@@ -89,6 +94,9 @@ lines = [f"2026-12-29 10:00:00 {x}" for x in PLANTED_LINES]
 kept = report.keep_log(lines)
 L.check("planted names, serials, addresses, codes and packages are not kept",
         kept == ["2026-12-29 10:00:00 phone missed 3 pings, dropping the link"], kept)
+for line in ("listening on the local network address", "no local network address, waiting"):
+    L.check(f"the LAN listener form is kept: {line}",
+            report.keep_log([f"2026-12-29 10:00:00 {line}"]) == [f"2026-12-29 10:00:00 {line}"], line)
 
 state = {"phone": {"name": "Test Sender's phone", "model": "Example 1", "connected": True, "sdk": 35},
          "alerts": [{"id": "a1", "pkg": "com.example.bank", "app": "Bank", "title": "Test Sender",

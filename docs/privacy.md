@@ -2,16 +2,17 @@
 
 Pocketside has no analytics, no telemetry and no cloud service of its own. It sends nothing to HARBOR Initiative or
 to anyone else, except the optional `internet` option's connectivity checks described below. Data stays on your
-computer and your phone, and crosses between them only over your Tailscale tailnet, with TLS 1.3 and pinned
-certificates made on the two devices.
+computer and your phone, and crosses between them only over the chosen link transport (the default Tailscale
+tailnet, or the opt-in local network), with TLS 1.3 and pinned certificates made on the two devices. No mDNS/NSD
+advertisement is sent for the link.
 
 ## What data exists and where it stays
 
 | What | Where | Notes |
 |---|---|---|
-| Settings and switches | `~/.config/pocketside/settings.json` (600) | Port, window size, picture quality, folders, `alerts`, the 24 switches. |
+| Settings and switches | `~/.config/pocketside/settings.json` (600) | Port, `link` transport (`tailscale` default or `lan`), window size, picture quality, folders, `alerts`, the 24 switches. |
 | Phone record | `~/.config/pocketside/phone.json` (600) | Serial, model, SDK from pairing. |
-| Keys and certificates | `~/.config/pocketside/link/`, `sign/`, `adb/` (files 600) | This computer's TLS key and certificate, the phone's certificates, the app signing key, this computer's own adb key. |
+| Keys and certificates | `~/.config/pocketside/link/`, `sign/`, `adb/` (files 600) | This computer's TLS key and certificate, the phone's certificates, the app signing key, this computer's own adb key, the opaque 16-hex `host.id`, and during LAN pairing only `pair.json` (token hash/expiry/replace flag) and temporary `pair-phone.crt`. |
 | Installed copies and phone part | `~/.local/share/pocketside/versions/`, `current`, `phone/<version>/` | Copies of the Python/QML code and the phone archive when used (with the app signed here). |
 | Runtime state | `$XDG_RUNTIME_DIR/pocketside/state.json` (600) | Alerts, photos list, transfer, phone battery/lock, switches, readiness. Only exists while the service runs; removed on stop. |
 | Runtime snapshots | `$XDG_RUNTIME_DIR/pocketside/told.json`, `thumbs/`, `icons/`, `search/`, locks | Salted hashes of what was already told, thumbnails, short-lived icons and photo-search previews (`search/`, 600); mode 600/700. |
@@ -19,7 +20,7 @@ certificates made on the two devices.
 | Setup record | `~/.local/state/pocketside/placed.json` (600) | Every file, folder, unit, entry, phone app, right and pairing that setup placed; used by uninstall. |
 | Option memories | `~/.local/state/pocketside/<option>.json` (600) | Small state for options that need it (`camera.json`, `kit.json`, `quiet.json`, `battery.json`, `calls.json` with the phone's Bluetooth address, `internet.json` with key, address and month bytes). |
 | Local model copy | `$XDG_DATA_HOME/pocketside/model/` (700) | The `judge` model: the 12 pinned files you fetched (1 weight, 9 programs, 2 licence source files) and `NOTICE.txt`/`model.sums` made by `model put`; the pinned files are swept at uninstall, other files you put there stay. |
-| System files (optional) | `/etc/pocketside/phone-bt` (600), `/etc/wireplumber/wireplumber.conf.d/zz-pocketside-calls.conf` (644), three NetworkManager profiles (600), dispatcher and firewall helper (755) | Only installed by `sudo pocketside system calls` or `sudo pocketside system internet` and recorded as kind `root`; `NAME --undo` removes them. |
+| System files (optional) | `/etc/pocketside/phone-bt` (600), `/etc/wireplumber/wireplumber.conf.d/zz-pocketside-calls.conf` (644), three NetworkManager profiles (600), dispatcher and firewall helper (755), `/etc/pocketside/link-rule` (600) | Only installed by `sudo pocketside system calls`, `sudo pocketside system internet` or `sudo pocketside system link` and recorded as kind `root`; `NAME --undo` removes them. For `link` it also removes the one UFW rule whose comment is `pocketside:link` (interface- and port-scoped). |
 | Cache and waiting files | `~/.cache/pocketside/` (700) | Work of a running job; `held/` holds files shared from the phone when `save` is off, at most 20 files / 1 GB, gone after 10 minutes. |
 | Files from the phone | your Pictures and Downloads folders, in "From phone" (or chosen folders) | Files you save or that are saved when `save` is on. Yours; they stay after uninstall. |
 | Phone folder | `/data/local/tmp/pocketside/` (700) | Helper, option dexes, scrcpy server, certificates, this computer's certificate, config/pid/logs, and option files (`model/`, `internet/`, `kit/` when used). |
@@ -27,6 +28,29 @@ certificates made on the two devices.
 | App on the phone | installed by setup, signed on this computer | Only if you did not type `n`; `alerts` false when left out. |
 
 Folders come from the XDG variables with their usual defaults. Nothing is written in the plugin folder.
+
+## LAN pairing token and transport lifecycle
+
+- **Pairing link/QR:** the `pocketside://pair` URI contains the computer certificate fingerprint, first LAN
+  address/port, opaque host id, single-use 32-hex token and expiry. Setup prints it to the terminal and, if
+  `qrencode` is installed, draws the same URI as a terminal QR. The token is never logged, passed as a command
+  argument or written to `events.log`; `qrencode` receives the URI on standard input only.
+- **Host record:** `~/.config/pocketside/link/pair.json` (600) stores only the token's SHA-256 hash, its expiry
+  (600 s after issue) and the replace flag; it never stores the token itself. Setup removes it and any old
+  `pair-phone.crt` before issuing a new record, and removes both on success or when its 5-minute wait ends; an
+  interrupted run can leave them until the expiry (expired tokens are refused) or the next setup run. The
+  service logs only fixed forms (`pairing token issued`, `pairing token expired`, `pairing token used, phone
+  paired`/`replaced`, `pairing refused: <fixed word>`) with no token, link, address, fingerprint or certificate.
+- **Phone side:** the app parses the URI, asks for Android 17's local-network permission if needed, verifies the
+  computer certificate by fingerprint before sending anything, and sends `PAIR <token> <phone certificate>` over
+  TLS 1.3. On success it stores the computer certificate, host id, first host/port, ordered endpoint list and the
+  alert secret in app preferences (not the token, URI, fingerprint or endpoint text in logs). A new computer gets a
+  new secret; re-pairing the same computer keeps it.
+- **Endpoint and firewall state:** choosing `lan` writes `"link": "lan"` in settings. `sudo pocketside system
+  link` records only `/etc/pocketside/link-rule` (600: interface, port, comment) and adds the scoped UFW rule
+  `pocketside:link`; no LAN address is stored in that marker. The service does not log the LAN address.
+- **No address/endpoint logs:** the event log uses fixed words for the listener and pairing and never records the
+  token, URI, fingerprint, certificate, IP address, hostname or port.
 
 ## Defaults: what is off until you choose
 
@@ -112,7 +136,9 @@ program running as your user can read it. That is accepted and stated in [securi
 ## Logs, reports and bug reports
 
 - `events.log` contains only fixed forms with counts and times: no alert title, text, code, name, package, file
-  name, address or number from the phone. It is kept 7 days and trimmed when large.
+  name, address or number from the phone; LAN pairing adds fixed forms for token issue/expiry/use/refusal,
+  listener state and `listening on the local network address`, never the token, URI, address or certificate. It is
+  kept 7 days and trimmed when large.
 - `pocketside report` prints only: Pocketside version and protocol, Omarchy, Hyprland and kernel release, Python,
   adb and scrcpy versions, the phone's model and Android API level, which switches are on, which `ready` and
   `needs` codes stand, counts, and log lines matching the fixed forms in `service/report.py`. It never includes an
@@ -135,8 +161,10 @@ program running as your user can read it. That is accepted and stated in [securi
   `calls.json`/`internet.json`, `RUN/search`, `RUN/internet`, `RUN/guard.sock` and `RUN/internet-install.conf`,
   phone helper/app, app rights, pairing and the phone folder's closed lists (`model/` payloads and `internet/`
   scripts/key/log, leaving unknown files/subfolders/symlinks named); it asks "save" or "drop" for waiting files.
-  Files you saved from the phone, files you fetched for the model elsewhere, Tailscale, packages you installed,
-  developer options/Wireless debugging on the phone, and system/Android logs stay. See [uninstall.md](uninstall.md).
+  Files you saved from the phone, files you fetched for the model elsewhere, Tailscale (optional), packages you
+  installed, developer options/Wireless debugging on the phone, and system/Android logs stay. The LAN firewall
+  marker and UFW rule are root items: take them out with `sudo pocketside system link --undo` before uninstall;
+  uninstall refuses while the marker is recorded. See [uninstall.md](uninstall.md).
 
 ## Repository and publisher
 
@@ -157,7 +185,9 @@ the repository.
   HTTP, no data in the request) and `https://1.1.1.1/cdn-cgi/trace` (Cloudflare's trace service, HTTPS). These
   reveal your computer's IP address to those services as any web request does. No other data is sent. When the
   option is off, nothing is requested.
-- **Tailscale:** carries the link and the phone/computer addresses on its tailnet. Its own privacy policy and
-  tailnet ACLs apply; Pocketside does not add a firewall rule for the link itself. See [security.md](security.md)
-  for how to limit the port in Tailscale.
+- **Tailscale (optional transport):** in the default transport Tailscale carries the link and the phone/computer
+  addresses on its tailnet; its own privacy policy and tailnet ACLs apply, and Pocketside adds no firewall rule for
+  it. In LAN mode Tailscale is not used for the link (the `internet` option still requires it). LAN mode uses
+  only your local network and TLS; it sends no discovery broadcast. See [security.md](security.md) for the LAN
+  bind/firewall rules and Tailscale ACL limits.
 - **No account, registration or key server** for Pocketside exists.

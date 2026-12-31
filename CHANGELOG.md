@@ -1,9 +1,41 @@
 # Changelog
 
+## 0.1.1 — experimental LAN update
+
+2026-12-31
+
+- **Opt-in LAN transport.** `settings.json` gains `link` (`tailscale` default, `lan` opt-in); setup asks once
+  ("Enter for Tailscale, or type `lan` for this local network"), and `pocketside set link` changes it live. In
+  LAN mode the service listens only on this computer's first explicit RFC1918/link-local IPv4 address (never the
+  wildcard, loopback, Tailscale/CGNAT, public or virtual interface), follows address changes, and does not call
+  Tailscale. TLS 1.3, pinned certificates, framing, tickets and limits are unchanged. Tailscale on both remains
+  required for the default transport and for the `internet` option.
+- **LAN QR pairing.** Setup prints a one-time `pocketside://pair?...` link and, if `qrencode` is installed, a
+  terminal QR. The app validates the strict v1 URI (`v`, opaque 16-hex `id`, computer certificate SHA-256 `fp`,
+  1–4 ordered IPv4:port `ep`, 128-bit `token`, Unix `exp`), verifies the computer certificate by fingerprint over
+  TLS 1.3, and enrolls with `PAIR <token> <base64 DER phone cert>` on a separate pairing TLS context. The host
+  stores only the token hash in 600 `pair.json` (600 s expiry), enforces single use and one-phone replacement
+  confirmation, pins the phone certificate as `app.crt`, and logs only fixed forms. The phone app's **Connect to
+  your computer** screen accepts a `pocketside://pair` deep link or pasted link, shows the local-network
+  permission state, and asks before replacing a different computer.
+- **Android 17 local-network permission.** The app declares and requests `ACCESS_LOCAL_NETWORK` (Nearby devices)
+  before LAN sockets/pairing; setup grants/checks it in LAN mode and names the taps if refused. No mDNS/NSD
+  discovery or background foreground service is added for the LAN link.
+- **LAN firewall part.** New `sudo pocketside system link` (terminal required, `link=lan` and valid port) adds one
+  interface- and port-scoped UFW rule with comment `pocketside:link` and records `/etc/pocketside/link-rule`
+  (600, root); `--undo` removes only the exact rule and marker. Setup never runs sudo or changes the firewall.
+  Uninstall names `sudo pocketside system link --undo` while the root marker is recorded.
+- **Docs, tests and real-phone validation.** Sealed tests cover LAN address policy/rebinding, QR payload/host
+  enrollment, settings, setup flow, firewall part, and phone pairing/UI/permission; public docs updated for both
+  transports, pairing, privacy/token lifecycle, limits and uninstall. The product QR pairing flow and the Android
+  17 local-network permission flow were validated on a real phone. Still untested on a real phone: a full
+  setup/bridge run over LAN and long background use. Limits: there is no mDNS/NSD discovery for the link and no
+  camera QR scanner in the app (the link is opened by the phone's camera/QR app or pasted).
+
 ## Planned for the next minor release (0.2.0)
 
 - Graphical computer-side onboarding with a QR code/link to download the phone app and help connect a phone
-  (0.1.0 keeps the guided terminal `pocketside setup`).
+  (0.1.1 keeps the guided terminal `pocketside setup`).
 
 ## 0.1.0 — experimental first release
 

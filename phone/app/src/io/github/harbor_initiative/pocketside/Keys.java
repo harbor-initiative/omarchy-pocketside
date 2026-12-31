@@ -14,6 +14,7 @@ import java.net.Socket;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
+import java.security.MessageDigest;
 import java.security.Principal;
 import java.security.PrivateKey;
 import java.security.cert.CertificateException;
@@ -92,14 +93,13 @@ final class Keys {
         return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
     }
 
-    /** TLS 1.3 with our key, accepting exactly the computer's certificate and no other. */
-    static SSLSocketFactory factory(String pinnedBase64) throws Exception {
-        final byte[] pinned = certificate(Base64.decode(pinnedBase64, Base64.DEFAULT)).getEncoded();
+    /** The phone's key and certificate for the client side of TLS. */
+    private static KeyManager keyManager() throws Exception {
         KeyStore s = store();
         final PrivateKey key = (PrivateKey) s.getKey(ALIAS, null);
         if (key == null) throw new KeyStoreException("the phone's key is gone");
         final X509Certificate mine = (X509Certificate) s.getCertificate(ALIAS);
-        KeyManager ours = new X509ExtendedKeyManager() {
+        return new X509ExtendedKeyManager() {
             public String chooseClientAlias(String[] t, Principal[] p, Socket x) { return ALIAS; }
             public String chooseEngineClientAlias(String[] t, Principal[] p, SSLEngine e) { return ALIAS; }
             public String[] getClientAliases(String t, Principal[] p) { return new String[]{ALIAS}; }
@@ -108,6 +108,18 @@ final class Keys {
             public X509Certificate[] getCertificateChain(String a) { return new X509Certificate[]{mine}; }
             public PrivateKey getPrivateKey(String a) { return key; }
         };
+    }
+
+    private static SSLSocketFactory socketFactory(KeyManager ours, TrustManager only) throws Exception {
+        SSLContext x = SSLContext.getInstance("TLSv1.3");
+        x.init(new KeyManager[]{ours}, new TrustManager[]{only}, null);
+        return x.getSocketFactory();
+    }
+
+    /** TLS 1.3 with our key, accepting exactly the computer's certificate and no other. */
+    static SSLSocketFactory factory(String pinnedBase64) throws Exception {
+        final byte[] pinned = certificate(Base64.decode(pinnedBase64, Base64.DEFAULT)).getEncoded();
+        KeyManager ours = keyManager();
         TrustManager only = new X509TrustManager() {
             public void checkClientTrusted(X509Certificate[] c, String t) throws CertificateException { throw new CertificateException(); }
             public void checkServerTrusted(X509Certificate[] c, String t) throws CertificateException {
@@ -115,8 +127,33 @@ final class Keys {
             }
             public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
         };
-        SSLContext x = SSLContext.getInstance("TLSv1.3");
-        x.init(new KeyManager[]{ours}, new TrustManager[]{only}, null);
-        return x.getSocketFactory();
+        return socketFactory(ours, only);
+    }
+
+    /** Lowercase SHA-256 hex of a certificate's DER. */
+    static String fingerprint(byte[] der) throws Exception {
+        return Json.hex(MessageDigest.getInstance("SHA-256").digest(der));
+    }
+
+    /** TLS 1.3 with our key, accepting only a server whose leaf certificate's DER has exactly this SHA-256 hex. */
+    static SSLSocketFactory factoryForFingerprint(final String fingerprintHex) throws Exception {
+        if (fingerprintHex == null || !fingerprintHex.matches("[0-9a-f]{64}"))
+            throw new CertificateException("bad fingerprint");
+        final byte[] want = new byte[32];
+        for (int i = 0; i < want.length; i++) want[i] = (byte) Integer.parseInt(fingerprintHex.substring(2 * i, 2 * i + 2), 16);
+        ensure();
+        KeyManager ours = keyManager();
+        TrustManager only = new X509TrustManager() {
+            public void checkClientTrusted(X509Certificate[] c, String t) throws CertificateException { throw new CertificateException("client"); }
+            public void checkServerTrusted(X509Certificate[] c, String t) throws CertificateException {
+                if (c == null || c.length == 0) throw new CertificateException("not the computer");
+                byte[] got;
+                try { got = MessageDigest.getInstance("SHA-256").digest(c[0].getEncoded()); }
+                catch (java.security.NoSuchAlgorithmException e) { throw new CertificateException("digest"); }
+                if (!MessageDigest.isEqual(got, want)) throw new CertificateException("not the computer");
+            }
+            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        };
+        return socketFactory(ours, only);
     }
 }

@@ -14,6 +14,8 @@ public abstract class Context {
     public abstract <T> T getSystemService(Class<T> serviceClass);
     public abstract Intent registerReceiver(BroadcastReceiver receiver, IntentFilter filter);
     public abstract void unregisterReceiver(BroadcastReceiver receiver);
+    /** Runtime permissions: the connection tests' context overrides this; by default none is granted. */
+    public int checkSelfPermission(String permission) { return -1; }
 
     /** What the code asks for beyond these is refused, as Android refuses a service it does not have. */
     public ContentResolver getContentResolver() { throw new UnsupportedOperationException("getContentResolver"); }

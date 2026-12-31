@@ -112,7 +112,7 @@ public final class BatteryRun {
                     while (true) {
                         Computer.Session t = comp.next(1000);
                         if (t == null) continue;
-                        t.say("{\"v\":1,\"proto\":1,\"version\":\"0.1.0\",\"who\":\"computer\",\"stream\":\"control\"}");
+                        t.say("{\"v\":1,\"proto\":1,\"version\":\"0.1.1\",\"who\":\"computer\",\"stream\":\"control\"}");
                         t.say("{\"do\":\"ping\",\"id\":\"0123456789abcdef\"}");
                         t.close();
                     }

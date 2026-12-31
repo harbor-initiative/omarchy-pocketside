@@ -1,6 +1,6 @@
 # Setup guide
 
-**0.1.0 has terminal setup only.** A computer-side graphical onboarding wizard with a QR code to download the
+**0.1.1 has terminal setup only.** A computer-side graphical onboarding wizard with a QR code to download the
 phone app and help connect the phone is planned for the first minor update (0.2.0); it is not part of this release.
 
 Pocketside connects this computer with your Android phone. Setup is a guided terminal session of about ten
@@ -14,8 +14,8 @@ command, start it by hand with
 `pocketside setup STEP` (`computer`, `pair`, `tailscale`, `keys`, `bridge`, `connected`, `choices`, `app`,
 `rights`, `calls`, `internet`, `desktop`, `check`; `calls` and `internet` are optional steps that do nothing
 unless those options are switched on). `pocketside setup --build` builds the phone part from source (needs a JDK
-and Android SDK you install). `phone/release.json` names the published archive `pocketside-phone-0.1.0.zip` in the
-`v0.1.0` release; setup and update download it over HTTPS, check its size, SHA-256 and `SHA256SUMS`, and update
+and Android SDK you install). `phone/release.json` names the published archive `pocketside-phone-0.1.1.zip` (507,196 bytes,
+SHA-256 `8b7b8f42…1fcdb25`) in the `v0.1.1` release; setup and update download it over HTTPS, check its size, SHA-256 and `SHA256SUMS`, and update
 has no `--build` option. `setup`, `update` and `uninstall` hold one lock; a second one says so and ends.
 
 ## What you need before starting
@@ -25,12 +25,18 @@ has no `--build` option. `setup`, `update` and `uninstall` hold one lock; a seco
 - **Android 14 or newer** (only Android 17 on one Android phone has been tested). `lock`, `apps`, `add` and `search`
   need **Android 16 or newer** and say "Not possible on this phone" on older Android. Android 14 and 15 lack the
   lock listener and some app functions those options need.
-- **Tailscale on both**, signed in with the same account. On the phone, install it from the Play Store.
+- **A link transport.** The default is **Tailscale on both**, signed in with the same account; install it on the
+  phone from the Play Store. Or choose the opt-in **LAN transport** at the first question: it needs no Tailscale
+  account or phone Tailscale app, only that both devices are on the same local network. The `tailscale` Arch
+  package is checked only in Tailscale mode (install it for `internet`), and the `internet` option still requires
+  Tailscale on both.
+  On Android 17 in LAN mode the app also needs the local-network permission (Nearby devices).
 - **scrcpy 5.0.1** (checked with `scrcpy --version`). Another version works, but setup and `pocketside check`
   say "not tested with this version".
 - English texts only; other phone languages are untested.
-- Administrator rights: none for the core. `calls` and `internet` have optional system files installed later by
-  `sudo pocketside system calls` / `sudo pocketside system internet`; `system internet` needs a terminal.
+- Administrator rights: none for the core. `calls`, `internet` and the optional LAN firewall part (`link`) have
+  system files installed later by `sudo pocketside system calls` / `sudo pocketside system internet` /
+  `sudo pocketside system link`; `system internet` and `system link` need a terminal. Setup never runs sudo.
 
 At the terminal, setup first says:
 
@@ -39,13 +45,17 @@ Pocketside connects this computer with your Android phone. This takes about ten 
 
 You need:
   - your phone beside you, unlocked, on the same Wi-Fi as this computer
-  - Tailscale on both, signed in with the same account (on the phone: from the Play Store)
+  - for Tailscale: Tailscale on both, signed in with the same account (on the phone: from the Play Store)
+  - for a local network: both on the same Wi-Fi or local network
 
 It puts a command, a background service and window rules on this computer, and a helper and a
 small app on your phone. pocketside uninstall takes everything back.
 
 Press Enter to begin, or Ctrl+C to leave:
 ```
+
+The opening text still mentions Tailscale; the transport question in Step 1 immediately offers the opt-in LAN
+choice, in which Tailscale is not required for the link.
 
 ## Packages
 
@@ -75,11 +85,51 @@ programs are still missing. It also needs `systemctl` (systemd), which comes wit
 Options may need more packages; they are listed in [options.md](options.md) and shown with the option. These are
 also not installed by Pocketside.
 
-## Step 1: programs and Tailscale here
+## Step 1: programs, transport and Tailscale here
 
-Setup checks the programs above, compares the scrcpy version, checks that Tailscale is on here and signed in
-(`tailscale status --json`), and puts the `pocketside` command in `~/.local/bin`. If Tailscale is off here:
-run `tailscale up` and run setup again. If it is signed out: sign in to Tailscale first.
+On the first terminal run setup asks the transport question before checking programs:
+
+```
+How should your phone reach this computer? Enter for Tailscale, or type lan for this local network:
+```
+
+Enter keeps the default Tailscale transport; `lan` (also `2` or `local`) writes `"link": "lan"` to
+`~/.config/pocketside/settings.json`. Setup asks once: a stored `link` is not asked again, and `--auto` or a
+non-terminal run uses the stored value (default `tailscale`). To change it later run `pocketside set link lan`
+or `pocketside set link tailscale`, then `pocketside setup`; the running service follows the setting and rebinds
+to the new transport's address.
+
+Setup then checks the programs above and compares the scrcpy version. In the default Tailscale transport it also
+checks that Tailscale is on here and signed in (`tailscale status --json`): if Tailscale is off here run
+`tailscale up`; if it is signed out, sign in first. In LAN mode it skips the Tailscale check and instead requires
+a usable local-network IPv4 address on this computer (RFC1918 or link-local; loopback, Tailscale/CGNAT, public and
+virtual interfaces are excluded). With none it refuses with "LAN is chosen, but this computer has no local
+network address. Connect it to Wi-Fi or a cable network, then run setup again." It also prints:
+`Firewall: if UFW is on, run: sudo pocketside system link`. Setup does not add that rule.
+
+### LAN firewall rule: `sudo pocketside system link`
+
+In LAN mode the service listens on this computer's first usable LAN address and port (default 47561). A default
+UFW input policy drops that port, so if UFW is on, run in a terminal as yourself:
+
+```
+sudo pocketside system link
+```
+
+It needs a terminal, `link` set to `lan` in your settings, a valid port and a usable LAN address on a non-virtual
+interface; if UFW is missing or refuses, it says so and changes nothing. It adds exactly one rule scoped to that
+interface and port:
+
+```
+ufw allow in on LAN-INTERFACE proto tcp to any port PORT comment pocketside:link
+```
+
+and records `/etc/pocketside/link-rule` (root 600) as a `root` root-owned file in `placed.json`. Running it again
+is safe and reports "already installed". It never adds a global port rule or a rule on Tailscale's interface.
+Take it back with `sudo pocketside system link --undo`, which removes only rules of that exact shape/comment and
+the marker; if UFW refuses it leaves the marker and record and says so. Change the port or LAN interface by taking
+the old rule back and running `sudo pocketside system link` again. `pocketside system` with no name lists the
+marker and rule shape without changing anything.
 
 ## Step 2: pairing
 
@@ -112,13 +162,18 @@ identity.
 **Pair on a network you trust.** A paired computer has full control of the phone (developer rights, adb shell).
 Pocketside uses its own adb server on port 5041, its own HOME and key folder under `~/.config/pocketside/adb/`,
 and never starts, stops or uses your own adb server on 5037. It stops its adb server at the end of each step.
-Pairing uses the local network; `adb` pairing is not carried over Tailscale.
+adb pairing uses the local network; it is not carried over Tailscale, and this step still runs in LAN mode
+because it installs the helper and app. The LAN transport's separate QR/link enrollment for the app happens in
+the alerts app step below.
 
 One phone belongs to one computer. A second phone would take the pairing away, so setup asks before doing that.
 
 ## Step 3: Tailscale on the phone
 
-Setup checks that Tailscale is installed and on on the phone. It never turns it on from here:
+In LAN mode setup prints `LAN is chosen, so Tailscale is not needed.` and does not check Tailscale on the phone.
+
+In the default Tailscale transport, setup checks that Tailscale is installed and on on the phone. It never turns
+it on from here:
 
 - Not installed: "Tailscale isn't on your phone. Install it from the Play Store, sign in with the same account as
   on this computer, then press Enter:"
@@ -126,7 +181,8 @@ Setup checks that Tailscale is installed and on on the phone. It never turns it 
   phone and turn it on.
 - On but another account: the connection step says "Check that both are on Tailscale with the same account".
 
-The link will only work while both devices are on the same tailnet.
+The link works while both devices are on the same tailnet. In LAN mode both devices must instead be on the same
+local network; it does not cross the internet.
 
 ## Step 4: choices — "What may it do?"
 
@@ -158,11 +214,52 @@ Press Enter to install it, or type n to leave it out:
   false, setup goes on, `pocketside check` says "App on the phone: left out", and the bar does not nag. The
   phone's screen still works, but alerts and sharing from the phone do not, and options that need the app
   (`apps`, `camera`, `music`, `quiet`, `ring`) cannot be switched on. Run `pocketside setup app` later to install
-  it and set `alerts` back to true.
+  it and set `alerts` back to true; in LAN mode that run also shows the QR/link enrollment.
 - The app is signed with a key made on this computer. Setup checks the certificate of an app already on the
   phone: an app signed with another key or set up for another computer gets its own sentence and nothing is
   changed without your yes.
 - The phone must be unlocked while the app's rights are given.
+
+### LAN mode: QR / link enrollment
+
+In LAN mode the app's certificate is enrolled after the app is installed and its rights are given (setup's
+`exchange` step for LAN). Setup prints a one-time link and, when the `qrencode` program is installed, a terminal
+QR code:
+
+```
+Pairing code: Open Pocketside on your phone and scan this code, or open the link below on your
+phone. It works once and expires in 10 minutes (Ctrl+C stops) ...
+pocketside://pair?v=1&id=...&fp=...&ep=IP:PORT&token=...&exp=...
+```
+
+The link (and its QR rendering) is the only place the token appears. Open it on the phone with the camera/QR app
+or a link opener; the
+Pocketside app registers `pocketside://pair` and opens its **Connect to your computer** screen. If scanning or
+opening the link does not work, copy the link to the phone and paste it into that screen's field, then press
+**Pair**. The screen shows the local-network permission state and one fixed status sentence.
+
+The phone validates every field and rejects an expired or malformed link before opening a socket. It requires the
+local-network permission when an endpoint is RFC1918 LAN and Android is 17 or newer, verifies the computer's
+certificate by the exact SHA-256 fingerprint in `fp` over TLS 1.3, and only then sends its own certificate and
+the token. On Android 17 the permission prompt or denial explanation appears here; **Allow** requests it and
+**Open settings** opens the app's settings page. A denied permission pairs nothing.
+
+If the phone is already paired to a different computer, the screen asks **Replace your current computer?**
+first; cancelling keeps the current pairing. On the computer, if a phone certificate is already pinned
+(`app.crt` exists), setup asks `The alerts app on your phone is set up for another computer. Type y to set it up
+for this computer instead, which forgets the other one.` before issuing a code; refusing changes nothing. A
+`replace: true` enrollment forgets the phone's old computer before storing the new one and replaces the pinned
+certificate; the old token is consumed. A phone pairing to the same computer keeps its alert secret and updates
+its address.
+
+The token is 32 hex characters, stored on the computer only as a SHA-256 hash with expiry and replacement flag in
+`~/.config/pocketside/link/pair.json` (600), and works once. Setup waits up to 5 minutes for the phone's
+certificate; if none arrives it removes `pair.json` and `pair-phone.crt`, logs `pairing token expired`, and ends
+with "The pairing code ran out before your phone paired. Run setup again to show a new code." (The token itself
+is issued with a 10-minute expiry.) On success the computer writes the phone's certificate to `pair-phone.crt`
+(600), pins it as `app.crt` (600), removes both temporary files, waits up to 30 s for the app to connect, and
+logs `pairing token used, phone paired` or `pairing token used, phone replaced`. No token, link, address or
+certificate is logged.
 
 ### Rights on the phone
 
@@ -177,7 +274,8 @@ them back. A right that is refused does not stop setup: it is named with the tap
 | Notifications with login codes (`RECEIVE_SENSITIVE_NOTIFICATIONS`) | only while `codes` is on, only from Android 15; switching `codes` grants or revokes it at runtime through `pocketside setup rights --auto`; on Android 14 and lower it does not exist | "Codes sent to you will also show on your computer." |
 | No battery limit (battery exemption) | always, with the app | "So that alerts still arrive when the phone sleeps." |
 | Its own notifications | always, with the app; refused is fine | "So that it can show progress and errors." |
-| Network | app manifest; it talks only over the link | "It talks only to your computer, over Tailscale." |
+| Network | app manifest; it talks only over the link | "It talks only to your computer, over Tailscale." (the app talks over the chosen transport) |
+| Local network (Android 17, LAN mode only: `ACCESS_LOCAL_NETWORK`) | with the app in LAN mode; setup grants it with `pm grant` after installing, and the pairing screen asks if needed; an Android that refuses or lacks it is named with the taps "Settings > Apps > Pocketside > Permissions > Nearby devices" | "Local network access is needed to reach your computer on this network." |
 | Draw over other apps | only for the moment of "Open on phone"; given by the helper, taken back after 3 s | setup never gives this right |
 | Parts of the app for an option (door, quiet, camera notice, ring) | only while that option is on; the app enables its own components | option's sentence in [options.md](options.md) |
 
@@ -199,7 +297,9 @@ After the choices and app, setup:
 
 - makes this computer's TLS key and certificate (`~/.config/pocketside/link/computer.key` and `computer.crt`) and
   the app signing key (`~/.config/pocketside/sign/`), all mode 600; an existing link key and adb key are set to
-  600 when setup uses them (the service loads the link key without re-checking its mode);
+  600 when setup uses them (the service loads the link key without re-checking its mode); LAN mode also makes an
+  opaque 16-hex `host.id` (600) once and puts the first LAN address and port in the helper's `config` on the
+  phone;
 - gets the phone part into `~/.local/share/pocketside/phone/<version>/` and signs the app here: it downloads the
   archive named in `phone/release.json` over HTTPS and checks its size, SHA-256 and `SHA256SUMS`; with `--build`
   it builds `phone/build.sh` locally and compares the result with the release;
@@ -210,6 +310,7 @@ After the choices and app, setup:
 - puts the service unit in `~/.config/systemd/user/pocketside.service`, reloads systemd and enables/starts it;
 - copies the installed version under `~/.local/share/pocketside/versions/<version>/` with `current` pointing to
   it; the command is a link at `~/.local/bin/pocketside`;
+- in LAN mode pins the phone app's certificate as `app.crt` during the QR/link enrollment above;
 - writes the desktop entry and icon into `~/.local/share/applications/` and
   `~/.local/share/icons/hicolor/scalable/apps/`, and the window rules and keyboard shortcuts file into
   `~/.local/state/omarchy/toggles/hypr/pocketside.lua` (no file of yours is changed; a key you already bound in
@@ -257,7 +358,9 @@ never run sudo or systemctl as root and never touch the phone when it is away. S
   "Join it on your phone by hand."). `sudo pocketside system internet` needs a terminal; without one it prints
   "Run it in a terminal: sudo pocketside system internet" and exits 2. Take the files back per part with
   `sudo pocketside system calls --undo` / `sudo pocketside system internet --undo`; a changed file is left and
-  named. Uninstall refuses while any root file is recorded.
+  named. The third part, `sudo pocketside system link`, is the optional LAN firewall rule described in Step 1
+  (needs a terminal); `--undo` removes its marker and exact UFW rule. Uninstall refuses while any root file is
+  recorded.
 
 ## The app left out
 
@@ -273,17 +376,23 @@ If you typed `n` at the app question:
 ## Re-running setup
 
 Setup is safe to repeat at any time. Each step looks first and does only what is missing. A second run changes
-nothing that is already right. `pocketside setup` waits while setup, update or uninstall is already running. If
-the plugin was updated and the service is older, the bar shows "Finish the update": run `pocketside update`.
+nothing that is already right. The transport question is not asked again after `link` is stored; switch it with
+`pocketside set link lan` or `pocketside set link tailscale` and run `pocketside setup`. `pocketside setup` waits
+while setup, update or uninstall is already running. If the plugin was updated and the service is older, the bar
+shows "Finish the update": run `pocketside update`.
 
 ## What is not installed by Pocketside
 
 - Arch packages are never installed by setup; it prints the one command and waits.
-- Tailscale itself is never installed or signed in by Pocketside.
+- Tailscale itself is never installed or signed in by Pocketside; it is not needed in LAN mode (except by the
+  `internet` option); the `tailscale` package is checked only when Tailscale is chosen (install it for `internet`).
+- The LAN UFW rule and `/etc/pocketside/link-rule` marker are only placed when you run
+  `sudo pocketside system link` yourself in a terminal; setup never runs sudo or changes the firewall.
 - Developer options, Wireless debugging and the phone's pairing page are turned on by you on the phone.
-- `calls` and `internet` system files are only installed when you run `sudo pocketside system calls` or
-  `sudo pocketside system internet` yourself (see [options.md](options.md)); the system installer verifies
-  `system/SHA256SUMS` and needs `sudo` (and a terminal for internet's beacon secret).
+- `calls`, `internet` and `link` system files/rule are only installed when you run `sudo pocketside system
+  calls`, `sudo pocketside system internet` or `sudo pocketside system link` yourself (see [options.md](options.md)
+  and Step 1 above); the system installer verifies `system/SHA256SUMS` and needs `sudo` (and a terminal for
+  internet's beacon secret and the link firewall rule).
 - The `judge` model and its programs are not downloaded by Pocketside; you fetch all 12 pinned files (including
   `LICENSE` and `Apache-2.0.txt`) and run `pocketside model get` to check them or `pocketside model put` to copy
   them (see [options.md](options.md)); `model get` downloads nothing.

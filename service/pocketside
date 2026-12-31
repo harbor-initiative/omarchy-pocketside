@@ -133,7 +133,7 @@ def shape(a):
         case ["option", n, ("on" | "off")]:
             return n in settings.SWITCHES
         case ["set", key, value]:
-            return key in ("size", "quality", "photos-folder", "files-folder") and len(value) <= 4096
+            return key in ("size", "quality", "link", "photos-folder", "files-folder") and len(value) <= 4096
         case ["screen", ("toggle" | "open" | "close")] | ["sound", ("on" | "off")]:
             return True
         case ["send", *files]:
@@ -259,14 +259,26 @@ def status():
 def check():
     """Each link of the chain, from the programs to the screen: the first one that is wrong says what to do."""
     st = common.read_state() or {}
+    s = settings.load()
+    transport = s.get("link", "tailscale")
+    internet = s.get("on", {}).get("internet") is True
     missing = [t for t in TOOLS if not shutil_which(t[0])]
     rows = [
         ("programs", not missing, f"Install what is missing with: {common.install_line(missing)}"),
         ("scrcpy", scrcpy_version() == SCRCPY_TESTED, f"scrcpy {scrcpy_version()} is not tested with this version: the link is made for {SCRCPY_TESTED}."),
-        ("tailscale", bool(common.tailscale_ip()), "Tailscale is off here or has no address in the tailnet. Run: tailscale up"),
+    ]
+    if transport == "tailscale" or internet:
+        rows.append(("tailscale", bool(common.tailscale_ip()),
+                     "Tailscale is off here or has no address in the tailnet. Run: tailscale up"))
+    if transport == "lan":
+        rows.append(("lan", bool(common.link_addresses("lan")),
+                     "This computer has no local network address. Connect it to Wi-Fi or a cable."))
+    rows += [
         ("keys", common.set_up(), "Setup has not made the keys yet. Run: pocketside setup"),
         ("service", bool(st), "Pocketside isn't running. Run: pocketside start"),
-        ("phone seen", bool((st.get("phone") or {}).get("connected")), "The phone isn't connected. Check that it is on, on the same Tailscale."),
+        ("phone seen", bool((st.get("phone") or {}).get("connected")),
+         "The phone isn't connected. Check that it is on, on the same local network."
+         if transport == "lan" else "The phone isn't connected. Check that it is on, on the same Tailscale."),
         ("helper", bool((st.get("phone") or {}).get("bridge")), "The phone's helper isn't running. Run: pocketside reconnect"),
         ("app", bool((st.get("phone") or {}).get("app")), "The alerts app isn't connected. Open Pocketside on the phone."),
         ("rights", not (st.get("needs") or {}).get("code"), (st.get("needs") or {}).get("text") or ""),
@@ -442,7 +454,13 @@ def start():
     if not ok:
         print("Pocketside couldn't start. Run the install script again.")
         return 1
-    if not common.tailscale_ip():          # this does not turn Tailscale on: it says what to run
+    s = settings.load()
+    transport = s.get("link", "tailscale")
+    if transport == "lan" and not common.link_addresses("lan"):
+        print("Pocketside started, but this computer has no local network address. Connect it to Wi-Fi or a cable.")
+        return 1
+    if (transport == "tailscale" or s.get("on", {}).get("internet") is True) and not common.tailscale_ip():
+        # this does not turn Tailscale on: it says what to run
         print("Pocketside started, but Tailscale is off on this computer. Turn it on with: tailscale up")
         return 1
     print("Pocketside started.")

@@ -54,7 +54,7 @@ box = B.SetupBox()
 src = box.src
 box.fresh()
 box.phone_set(pairing=[{"address": "192.0.2.10:37003"}])
-code, text = B.child(src, "", 0, stdin="\n123456\n1 4\n\n", tty=True)
+code, text = B.child(src, "", 0, stdin="\n\n123456\n1 4\n\n", tty=True)
 S.check("at a terminal, while nothing is set up: the opening is shown word for word", OPENING in text, text[:160])
 S.check("the opening asks: Press Enter to begin, or Ctrl+C to leave:", OPEN_ASK in text)
 S.check("the run from a terminal finishes", code == 0 and "Pocketside is ready" in text, text.strip()[-200:])

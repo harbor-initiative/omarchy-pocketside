@@ -89,10 +89,11 @@ LINE_MAX = 12_000                   # bytes of one command line
 ARG_MAX, PATH_MAX = 200, 4096       # characters of an argument; of a path or a set value
 UNIT = "pocketside"                 # the systemd user unit
 PLUGIN_EVERY = 3600                # s between two looks at the plugin's version, besides those its files cause
-SET_KEYS = ("size", "quality", "photos-folder", "files-folder")
+SET_KEYS = ("size", "quality", "link", "photos-folder", "files-folder")
 NEEDS_TEXT = {
     "setup": "Set up Pocketside.",
     "tailscale_off_here": "Tailscale is off on this computer.",
+    "lan_off_here": "This computer has no local network address. Connect it to Wi-Fi or a cable.",
     "service_old": "Pocketside's service is older than its plugin. Finish the update.",
 }
 PLUGIN_GONE = "The plugin folder is gone; run pocketside uninstall to finish."
@@ -206,7 +207,11 @@ class Service:
             return {"code": "setup", "text": NEEDS_TEXT["setup"], "action": "setup", "label": "Set up"}
         if self.plugin_gone:
             return {"code": "plugin_gone", "text": PLUGIN_GONE, "action": None, "label": None}
-        if self.link.tailscale_off:
+        if self.link.transport == "lan":
+            if self.link.lan_off:
+                return {"code": "lan_off_here", "text": NEEDS_TEXT["lan_off_here"], "action": "setup",
+                        "label": "Set up"}
+        elif self.link.tailscale_off:
             return {"code": "tailscale_off_here", "text": NEEDS_TEXT["tailscale_off_here"], "action": "start",
                     "label": "Turn on"}
         if self.plugin_newer:
@@ -436,6 +441,8 @@ class Service:
         if new == old:
             return False
         self.settings = new
+        if old.get("link", "tailscale") != new.get("link", "tailscale"):
+            self.link.net_kick.set()
         old_on, new_on = old.get("on", {}), new.get("on", {})
         busy = self.setup_busy()
         for name in settings.CORE:
@@ -499,7 +506,7 @@ class Service:
         stored = settings.check_set(key, value)
         if stored is None:
             return False, "That value isn't allowed here."
-        if key in ("size", "quality"):
+        if key in ("size", "quality", "link"):
             ok = self.save(lambda d: d.__setitem__(key, stored))
         else:
             ok = self.save(lambda d: d["folders"].__setitem__(key[:-7], stored))

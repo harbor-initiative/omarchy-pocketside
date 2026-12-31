@@ -154,7 +154,7 @@ public final class GiveCheck {
             check("with no running alerts, door answers gone", "gone".equals(before.error) && before.link == null, before.error);
 
             comp = new Computer(dir, phone);
-            ctx = new FakeContext("0.1.0");
+            ctx = new FakeContext("0.1.1");
             Keys.prefs(ctx).edit().putString("host", "127.0.0.1").putInt("port", comp.port())
                     .putString("cert", java.util.Base64.getEncoder().encodeToString(computerCert.getEncoded())).commit();
             Link.WAIT = new int[]{0, 1, 2};

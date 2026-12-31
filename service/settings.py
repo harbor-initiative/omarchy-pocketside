@@ -34,13 +34,14 @@ CORE_SAYS = {
 }
 SIZES = ("auto", "small", "large")
 QUALITIES = ("low", "medium", "high")
+LINKS = ("tailscale", "lan")
 FOLDERS = ("photos", "files")
 # quality: (longest side, pictures a second, bits a second) at home, then away
 PICTURE = {"low": ((1024, 30, 3_000_000), (960, 30, 1_500_000)),
            "medium": ((1344, 60, 8_000_000), (1344, 30, 3_000_000)),
            "high": ((1920, 60, 16_000_000), (1344, 30, 3_000_000))}
 # alerts: false once the person has left the phone's app out at setup, so that nothing asks for it
-DEFAULTS = {"v": 1, "port": 47561, "size": "auto", "quality": "medium", "alerts": True,
+DEFAULTS = {"v": 1, "port": 47561, "size": "auto", "quality": "medium", "alerts": True, "link": "tailscale",
             "folders": {"photos": None, "files": None}, "on": dict.fromkeys(SWITCHES, False)}
 
 
@@ -52,7 +53,8 @@ def clean(raw):
     d.update(v=v if type(v) is int and v >= 1 else 1, size=d.get("size") if d.get("size") in SIZES else "auto",
              quality=d.get("quality") if d.get("quality") in QUALITIES else "medium",
              port=port if type(port) is int and 1024 <= port <= 65535 else 47561,
-             alerts=d.get("alerts") is not False)
+             alerts=d.get("alerts") is not False,
+             link=d.get("link") if d.get("link") in LINKS else "tailscale")
     folders = d.get("folders") if isinstance(d.get("folders"), dict) else {}
     d["folders"] = dict(folders, **{k: _folder(folders.get(k)) for k in FOLDERS})
     on = d.get("on") if isinstance(d.get("on"), dict) else {}
@@ -102,8 +104,8 @@ def update(change):
 
 def check_set(key, value):
     """The value of `pocketside set KEY VALUE` as it is to be stored, or None when it is not allowed."""
-    if key in ("size", "quality"):
-        return value if value in (SIZES if key == "size" else QUALITIES) else None
+    if key in ("size", "quality", "link"):
+        return value if value in (LINKS if key == "link" else (SIZES if key == "size" else QUALITIES)) else None
     if key.endswith("-folder") and key[:-7] in FOLDERS:
         return value if _folder(value) else None
     return None

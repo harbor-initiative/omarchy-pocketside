@@ -10,7 +10,8 @@ only**: no APK, dex, compiled camera program, model weights or third-party binar
 |---|---|---|---|
 | scrcpy 5.0.1 (program and `scrcpy-server` jar) | Apache-2.0 | No | Installed package; the service runs `scrcpy` with its own adb stand-in, and setup copies the installed package's `scrcpy-server` to the phone. The jar stays under its own package and notices. |
 | adb / android-tools | Apache-2.0 AND BSD-3-Clause AND GPL-2.0-or-later AND LGPL-2.1-or-later AND MIT AND libselinux (Arch package metadata) | No | Installed program; used only by `setup/phone.py` through Pocketside's own adb server on port 5041. No linking. |
-| Tailscale | BSD-3-Clause (upstream licence; Arch metadata says MIT) | No | Installed program/service on both devices; carries the link's tailnet address. |
+| Tailscale | BSD-3-Clause (upstream licence; Arch metadata says MIT) | No | Installed program/service; default link transport (carries the link's tailnet address) and required by the optional `internet` option. The opt-in LAN transport does not use it, though setup still checks the `tailscale` package. |
+| qrencode (`libqrencode`) | LGPL-2.1-or-later | No | Optional installed program; if present, setup draws the LAN pairing URI as a terminal QR (the URI is passed on standard input, not as an argument). If absent, setup prints the link only. |
 | OpenSSL | Apache-2.0 (OpenSSL 3) | No | Installed program; setup makes EC P-256 keys and self-signed certificates with `openssl`. |
 | Avahi (`avahi-browse`) | LGPL-2.1-or-later | No | Installed program; setup reads `_adb-tls-pairing._tcp` and `_adb-tls-connect._tcp` mDNS records. |
 | wl-clipboard (`wl-copy`, `wl-paste`) | GPL-3.0-or-later | No | Installed program; clipboard sync and copying a login code to the Wayland clipboard. Started as a separate program, not linked. |

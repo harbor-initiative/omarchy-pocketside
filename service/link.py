@@ -7,9 +7,11 @@ ticket the service handed out. The helper ("bridge") answers requests on the con
 own; the alerts app's control stream goes to the alerting part. Missed pings drop the link, and the phone dials in
 again by itself."""
 import asyncio
+import base64
 import collections
 import contextlib
 import errno
+import hashlib
 import json
 import re
 import secrets
@@ -41,6 +43,10 @@ FIRST_TRY = 30                      # s after the service starts before the firs
 WRONG_CERT_WARNING = 600            # s the "wrong certificate" reason stands
 WARN_EVERY = 3600                   # s between two warnings about a wrong certificate
 SLEEP_GAP = 5                       # s the clock jumped beyond the sleep of a 20 s tick: slept
+PAIR_LIMIT = 15                      # s for the phone's enrollment line
+PAIR_LINE_MAX = 4096                 # bytes of the phone's enrollment line
+PAIR_HASH = re.compile(r"[0-9a-f]{64}")
+PAIR_LINE = re.compile(r"PAIR ([0-9a-f]{32}) ([A-Za-z0-9+/]+={0,2})")
 # the name the phone says for itself: printable, at most 40 characters
 NAME = re.compile(r"[^\x00-\x1f\x7f]{1,40}")
 OPTION_NAME = re.compile(r"[a-z]{2,12}")       # an option's name, as the phone's helper takes it
@@ -61,8 +67,11 @@ class Link:
         self.unproven = collections.Counter()
         self.refusals = {}              # why -> (last logged, how many more since)
         self.tls, self.tls_stamp, self.pinned = None, None, {}
+        self.pair_tls, self.pair_stamp = None, None
         self.warned_until, self.warned_at = 0.0, float("-inf")
         self.tailscale_off = False
+        self.lan_off = False
+        self.transport = settings.load().get("link", "tailscale")
         self.needs = None               # what the last try, or the phone's version, asks of the user
         self.tries = 0                  # tries over adb since the phone was last heard
         self.phone = {"name": None, "model": None, "sdk": None, "battery": None, "charging": None, "net": None,
@@ -163,7 +172,10 @@ class Link:
             return None
         if not common.set_up():
             return error("setup")
-        if self.tailscale_off:
+        if self.transport == "lan":
+            if self.lan_off:
+                return error("lan_off_here")
+        elif self.tailscale_off:
             return error("tailscale_off_here")
         need = self.needs
         if need and need["code"] in ("bridge_down", "wireless_debugging"):
@@ -188,14 +200,29 @@ class Link:
                 self.svc.spawn(self.accept(c))
 
         seen = None                                 # what was logged and published last: only a change is logged
+        bound = None                                # (transport, address) the listener is on, or None
         while True:
             if task and task.done() and not task.cancelled():
                 task.result()                       # raises: nothing takes connections any more
-            running, addresses = common.tailnet_status(await common.capture("tailscale", "status", "--json", "--peers=false"))
-            ip = addresses[0] if addresses else ""
-            self.tailscale_off = not ip
-            key = (ip, running)
-            if ip != bound:
+            transport = settings.load().get("link", "tailscale")
+            self.transport = transport
+            if transport == "lan":
+                running = False
+                ip = (common.link_addresses("lan") or [""])[0]
+                if ip in ("0.0.0.0", "::", "::0"):
+                    ip = ""                         # never bind the wildcard address
+                self.lan_off = not ip
+                self.tailscale_off = False
+                key = (transport, ip, running)
+            else:
+                self.lan_off = False
+                running, addresses = common.tailnet_status(
+                    await common.capture("tailscale", "status", "--json", "--peers=false"))
+                ip = addresses[0] if addresses else ""
+                self.tailscale_off = not ip
+                key = (transport, ip, running)
+            here = (transport, ip) if ip else None
+            if here != bound or (here is None and key != seen):
                 if sock:
                     task.cancel()
                     sock.close()
@@ -207,9 +234,9 @@ class Link:
                         sock.bind((ip, settings.load()["port"]))
                         sock.listen(8)
                         sock.setblocking(False)
-                        task, bound, failed = self.svc.spawn(takes(sock)), ip, False
+                        task, bound, failed = self.svc.spawn(takes(sock)), here, False
                         task.add_done_callback(lambda t: self.net_kick.set())
-                        log("listening")
+                        log("listening_lan" if transport == "lan" else "listening")
                     except OSError as e:
                         sock.close()
                         sock = None
@@ -217,7 +244,10 @@ class Link:
                             log("listen_failed", errno.errorcode.get(e.errno, "unknown"))
                         failed = True
                 elif key != seen:
-                    log("not_tailnet" if running else "not_listening")
+                    if transport == "lan":
+                        log("not_listening_lan")
+                    else:
+                        log("not_tailnet" if running else "not_listening")
             if key != seen:
                 seen = key
                 self.svc.publish()
@@ -259,6 +289,115 @@ class Link:
             self.tls, self.pinned, self.tls_stamp = ctx, pinned, stamp
         return self.tls
 
+    def pair_record(self):
+        """The active pairing record and its state: (record, "ok"); otherwise (None, reason) with reason in
+        missing/bad/expired. The token itself is never kept in the file, only its hash."""
+        path = LINK / "pair.json"
+        try:
+            if not path.is_file():
+                return None, "missing"
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            return None, "bad"
+        if not isinstance(data, dict):
+            return None, "bad"
+        digest, exp, replace = data.get("hash"), data.get("exp"), data.get("replace")
+        if not (isinstance(digest, str) and PAIR_HASH.fullmatch(digest) and type(exp) is int
+                and type(replace) is bool):
+            return None, "bad"
+        if exp <= time.time():
+            return None, "expired"
+        return data, "ok"
+
+    def pair_context(self):
+        """The separate TLS 1.3 context for enrollment: the host's certificate, no client certificate requested,
+        and no session tickets. Rebuilt when setup changes the host's certificate."""
+        files = [LINK / "computer.crt", LINK / "computer.key"]
+        stamp = tuple(f.stat().st_mtime_ns if f.exists() else 0 for f in files)
+        if stamp != self.pair_stamp:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+            ctx.num_tickets = 0
+            ctx.load_cert_chain(files[0], files[1])
+            ctx.verify_mode = ssl.CERT_NONE
+            self.pair_tls, self.pair_stamp = ctx, stamp
+        return self.pair_tls
+
+    async def pair_reply(self, writer, line):
+        """One fixed answer on the enrollment connection, then it closes."""
+        try:
+            writer.write(line.encode())
+            await asyncio.wait_for(writer.drain(), COMMAND_LIMIT)
+        except (OSError, asyncio.TimeoutError, ssl.SSLError):
+            pass
+
+    async def serve_pairing(self, reader, writer, state):
+        """The enrollment connection: one bounded line `PAIR <token> <base64 DER phone cert>`, checked against the
+        active pairing record. Nothing of the bridge or app protocol is served here."""
+        try:
+            raw = await asyncio.wait_for(reader.readline(), PAIR_LIMIT)
+        except (asyncio.TimeoutError, ValueError, OSError, ssl.SSLError):
+            log("pairing_refused", "protocol")
+            await self.pair_reply(writer, "ERR protocol\n")
+            return
+        if not raw.endswith(b"\n") or len(raw) > PAIR_LINE_MAX:
+            log("pairing_refused", "protocol")
+            await self.pair_reply(writer, "ERR protocol\n")
+            return
+        try:
+            line = raw[:-1].decode("ascii")
+        except UnicodeDecodeError:
+            line = ""
+        m = PAIR_LINE.fullmatch(line)
+        if not m:
+            log("pairing_refused", "protocol")
+            await self.pair_reply(writer, "ERR protocol\n")
+            return
+        token, cert_b64 = m.group(1), m.group(2)
+        try:
+            der = base64.b64decode(cert_b64, validate=True)
+            if not der:
+                raise ValueError("empty certificate")
+            pem = ssl.DER_cert_to_PEM_cert(der)
+            ssl.create_default_context().load_verify_locations(cadata=pem)
+        except (ValueError, ssl.SSLError):
+            log("pairing_refused", "protocol")
+            await self.pair_reply(writer, "ERR protocol\n")
+            return
+        record, why = self.pair_record()
+        if record is None:
+            log("pairing_refused", "expired" if why == "expired" else "token")
+            await self.pair_reply(writer, "ERR token\n")
+            return
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        if not secrets.compare_digest(digest, record["hash"]):
+            log("pairing_refused", "token")
+            await self.pair_reply(writer, "ERR token\n")
+            return
+        pinned = (LINK / "app.crt").exists()
+        if pinned and not record["replace"]:
+            log("pairing_refused", "pair")
+            await self.pair_reply(writer, "ERR pair\n")
+            return
+        host_id = common.host_id(LINK)
+        if not host_id:
+            log("pairing_refused", "no_host_id")
+            await self.pair_reply(writer, "ERR pair\n")
+            return
+        try:
+            common.write_file(LINK / "pair-phone.crt", pem)
+        except OSError:
+            log("pairing_refused", "write")
+            await self.pair_reply(writer, "ERR pair\n")
+            return
+        with contextlib.suppress(OSError):
+            (LINK / "pair.json").unlink()
+        if pinned:
+            log("pairing_replaced")
+        else:
+            log("pairing_used")
+        await self.pair_reply(writer, f"OK {host_id}\n")
+
     def refused(self, why, stranger=False):
         """Logged once a minute for each reason: a program that keeps trying must not flush the log. A stranger's
         certificate also raises the warning, at most once an hour."""
@@ -297,14 +436,18 @@ class Link:
         writer = None
         try:
             loop = asyncio.get_running_loop()
-            reader = asyncio.StreamReader(limit=LINE_MAX)
+            record, _ = self.pair_record()
+            reader = asyncio.StreamReader(limit=PAIR_LINE_MAX if record else LINE_MAX)
             proto = asyncio.StreamReaderProtocol(reader)
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             try:
-                transport, _ = await loop.connect_accepted_socket(lambda: proto, sock, ssl=self.context(),
-                                                                  ssl_handshake_timeout=COMMAND_LIMIT)
+                transport, _ = await loop.connect_accepted_socket(
+                    lambda: proto, sock, ssl=self.pair_context() if record else self.context(),
+                    ssl_handshake_timeout=COMMAND_LIMIT)
             except ssl.SSLError as e:
-                if "PEER_DID_NOT_RETURN_A_CERTIFICATE" in str(e):
+                if record:
+                    log("pairing_refused", "handshake_failed")
+                elif "PEER_DID_NOT_RETURN_A_CERTIFICATE" in str(e):
                     self.refused("no_certificate")      # anything can knock; only a wrong key is worth a warning
                 elif "CERTIFICATE_VERIFY_FAILED" in str(e):
                     self.refused("wrong_certificate", True)
@@ -313,9 +456,15 @@ class Link:
                 return
             except (OSError, ValueError):
                 sock.close()
-                self.refused("handshake_failed")
+                if record:
+                    log("pairing_refused", "handshake_failed")
+                else:
+                    self.refused("handshake_failed")
                 return
             writer = asyncio.StreamWriter(transport, proto, reader, loop)
+            if record:
+                await self.serve_pairing(reader, writer, record)
+                return
             who = self.pinned.get(transport.get_extra_info("ssl_object").getpeercert(True))
             if not who:
                 return self.refused("wrong_certificate", True)

@@ -11,18 +11,20 @@ Publisher: **HARBOR Initiative**. Licence: **MITNC-1.1** (source-available, not 
 
 **First release is experimental.** It has only ever run on one Android phone with Android 17 and one Omarchy
 computer. Other phones, Android 14 to 16 on a real phone, Omarchy 4.5 and non-English phones or computers are
-untested. See [Known limits](docs/limits.md).
+untested. The opt-in LAN transport and QR pairing are covered by the sealed tests; the product QR pairing and
+Android 17 local-network permission were validated on a real phone, but a full setup/bridge run and long
+background use have not run yet. See [Known limits](docs/limits.md).
 
 **Everything in one release.** The first release contains the core and every option (lock card, app windows,
 camera, testing kit, Photos to PDF, small helpers, calls, internet, quick add, photo search, "What needs me?").
 Only the core works after setup; every option is off until you switch it on.
 
-**Status of this tree.** The core and all sixteen options (`lock`, `apps`, `camera`, `kit`, `paper`, `music`,
-`quiet`, `ring`, `dial`, `battery`, `folio`, `add`, `search`, `judge`, `calls`, `internet`) are implemented and
-covered by the sealed tests (a made-up phone and stand-ins); several options are untested on a real device. See
-[Known limits](docs/limits.md). `phone/release.json` names the published phone archive,
-`pocketside-phone-0.1.0.zip` (485,488 bytes, SHA-256 `962abf41…b557df`), hosted in this repository's release
-`v0.1.0`.
+**Status of this tree.** The core, the opt-in LAN transport with QR pairing, and all sixteen options (`lock`,
+`apps`, `camera`, `kit`, `paper`, `music`, `quiet`, `ring`, `dial`, `battery`, `folio`, `add`, `search`, `judge`,
+`calls`, `internet`) are implemented and covered by the sealed tests (a made-up phone and stand-ins); several
+options and a full LAN setup/bridge run are untested on a real device. See [Known limits](docs/limits.md).
+`phone/release.json` names the published phone archive, `pocketside-phone-0.1.1.zip` (507,196 bytes, SHA-256
+`8b7b8f42…1fcdb25`), hosted in this repository's release `v0.1.1`.
 
 **Releases and updates.** `omarchy plugin update` clones and fast-forwards mutable upstream `HEAD`; it does not
 check a tag or signature. Read `git log` and the tags in the plugin folder before updating.
@@ -32,7 +34,10 @@ check a tag or signature. Read `git log` and the tags in the plugin folder befor
 - **Omarchy 4.5 or newer.** Built and checked on 4.6.3; 4.5 is untested.
 - **Android 14 or newer**, tested on Android 17 only. The options `lock`, `apps`, `add` and `search` need
   **Android 16 or newer** (see [docs/limits.md](docs/limits.md)).
-- **Tailscale on both devices**, signed in with the same account.
+- **A link transport.** The default is **Tailscale on both devices**, signed in with the same account. The
+  optional **LAN transport** (`link` set to `lan`) needs no Tailscale account or phone Tailscale app: the phone and
+  computer must share a local network, and the phone app needs **Android 17's local-network permission** (shown as
+  Nearby devices). The `internet` option still requires Tailscale on both, whichever transport is chosen.
 - **scrcpy 5.0.1** is the tested version. Another version works, but setup and `pocketside check` say
   "not tested with this version".
 - English texts only.
@@ -41,8 +46,9 @@ Arch packages (the rest, including `python`, comes with Omarchy):
 
 `scrcpy`, `android-tools`, `openssl`, `avahi`, `wl-clipboard` and `tailscale`.
 
-Setup checks these six; `python` is not in its missing-package check or install command. If any are missing, setup
-shows the one command and installs nothing itself:
+Setup checks the five non-Tailscale packages in LAN mode and all six in Tailscale mode (`tailscale` is skipped in LAN mode); `python` is
+not in its missing-package check or install command. If any are missing, setup shows the one command and installs
+nothing itself:
 
 ```
 omarchy pkg add android-tools avahi openssl scrcpy tailscale wl-clipboard
@@ -52,13 +58,26 @@ Options that need extra programs list their packages in [docs/options.md](docs/o
 are only needed when you switch those options on. Nothing is installed by Pocketside without showing you the
 command first.
 
-**How it connects.** The link between this computer and the phone uses Tailscale on both devices only (same
-tailnet, TLS pinned). The same Wi-Fi is used for pairing, starting the phone's helper, update and the camera.
-Bluetooth is used only by the `calls` and `internet` options; neither Wi-Fi nor Bluetooth is a link transport.
+**How it connects.** The link between this computer and the phone is TLS 1.3 with pinned certificates made on the
+two devices; the phone dials in. It uses one of two transports, chosen once in `settings.json`:
+
+- `tailscale` (default): the service listens only on this computer's own Tailscale address; both devices are
+  signed in to the same tailnet.
+- `lan` (opt-in): the service listens only on this computer's first usable local-network IPv4 address (RFC1918 or
+  link-local, never the wildcard address). No Tailscale account or phone Tailscale app is needed. When UFW is on,
+  the user adds one interface- and port-scoped rule with `sudo pocketside system link`. The phone reaches the
+  computer only on that same local network; there is no automatic discovery (no mDNS/NSD for the link) and no
+  internet access.
+
+The same Wi-Fi is used for adb pairing, starting the phone's helper, update and the camera; this is still true in
+LAN mode. Bluetooth is used only by the `calls` and `internet` options; neither Wi-Fi nor Bluetooth is a link
+transport. See [docs/setup.md](docs/setup.md) and [docs/protocol.md](docs/protocol.md).
 
 ## Install
 
-1. Install the packages above if needed and sign in to Tailscale here (`tailscale up`).
+1. Install the packages above if needed. For the default Tailscale transport, sign in to Tailscale here
+   (`tailscale up`). For the opt-in LAN transport, no Tailscale sign-in is needed; choose `lan` when setup asks
+   how the phone should reach this computer.
 2. Add the plugin:
 
 ```
@@ -83,33 +102,49 @@ yourself (`system internet` needs a terminal because first install prints the be
 
 **This first release uses the terminal setup described below.** A computer-side graphical onboarding wizard with
 a QR code to download the phone app and help connect the phone is planned for the first minor update (0.2.0); it
-is not part of 0.1.0.
+is not part of 0.1.1.
 
 Setup is one guided terminal session. It can be stopped with Ctrl+C (exit code 130) and run again; it only does
 what is still missing and never pairs a second phone silently.
 
-1. **Programs and Tailscale here.** It checks the packages and Tailscale. Missing packages are named with the one
-   `omarchy pkg add ...` command; setup waits for you and never installs them.
-2. **Pairing.** On the phone: Settings > About phone > Software information, tap Build number seven times; then
-   Settings > Developer options, turn on Wireless debugging, tap the words Wireless debugging, then **Pair device
-   with pairing code**. Leave that page open. Setup finds the phone on the local network, shows the address, serial
+1. **Programs and transport here.** Setup first asks how the phone should reach this computer:
+   `How should your phone reach this computer? Enter for Tailscale, or type lan for this local network:`.
+   Enter keeps Tailscale; `lan` (or `2`, `local`) chooses the local network and stores `"link": "lan"` in
+   `settings.json`. The choice is asked once on a terminal; change it later with `pocketside set link lan` or
+   `pocketside set link tailscale`, then `pocketside setup`. Missing packages are named with the one
+   `omarchy pkg add ...` command; setup waits for you and never installs them. In Tailscale mode it checks
+   Tailscale here and signed in; in LAN mode it only checks that this computer has a usable local-network address,
+   and if UFW is on reminds you to run `sudo pocketside system link` (setup never adds the firewall rule itself).
+2. **Pairing over wireless debugging.** This step is the same in both transports (it installs the helper and app).
+   On the phone: Settings > About phone > Software information, tap Build number seven times; then Settings >
+   Developer options, turn on Wireless debugging, tap the words Wireless debugging, then **Pair device with
+   pairing code**. Leave that page open. Setup finds the phone on the local network, shows the address, serial
    and model it announces, asks you to check it is your phone, and asks for the six digits the phone shows. The
    announced identity is not cryptographically verified; the six-digit code from the phone screen, checked by
    `adb`'s SPAKE2 pairing, is the out-of-band check, so pair only on a network you trust. A paired computer has
    full control of the phone.
-3. **Tailscale on the phone.** Setup checks it and says what to do if it is missing or signed in to another
-   account. It never turns it on for you.
+3. **Tailscale on the phone.** In the default Tailscale transport, setup checks it and says what to do if it is
+   missing or signed in to another account. In LAN mode setup skips this and says `LAN is chosen, so Tailscale is
+   not needed.` It never turns Tailscale on for you.
 4. **What may it do?** All eight core switches start **off** (and every option too; options are switched on later
    in the panel or with `pocketside option`). Setup lists the eight switches with one sentence each; type the
    numbers to turn on, or press Enter to leave them all off.
-5. **The alerts app.** One question asks for the phone app and all its rights together, with their reasons. Type
-   `n` to leave it out: the phone's screen still works, but alerts and sharing from the phone do not. You can add
-   it later with `pocketside setup app`. The app is signed with a key made on this computer.
+5. **The alerts app and LAN pair code.** One question asks for the phone app and all its rights together, with
+   their reasons. Type `n` to leave it out: the phone's screen still works, but alerts and sharing from the phone do
+   not. You can add it later with `pocketside setup app`. The app is signed with a key made on this computer. In
+   LAN mode, after the app is installed and its rights are given (including Android 17's local-network permission),
+   setup prints a one-time `pocketside://pair?...` link and, if `qrencode` is installed, a terminal QR code. Open
+   it on the phone with the camera/QR app or a link opener, or paste it into Pocketside's **Connect to your
+   computer** screen and press **Pair**. The phone verifies the computer's exact certificate fingerprint, asks for
+   local-network access if needed, then enrolls; a different computer already paired on the phone asks before
+   replacing it. The token works once, has a 10-minute expiry, and setup clears it and stops if no phone enrolls
+   within 5 minutes. If the phone already has a pin on this computer, setup asks before replacing it. The phone
+   side of this flow is mapped in [docs/setup.md](docs/setup.md).
 6. **Keys, service and desktop.** Setup makes this computer's key and TLS certificate, the signing key for the app,
    the installed copy under `~/.local/share/pocketside/`, the `~/.local/bin/pocketside` command, the systemd user
    service, the window rules file under `~/.local/state/omarchy/toggles/hypr/`, and the desktop entry and icon.
    It copies the helper and signed app to the phone, starts the helper, waits for the link, installs and grants the
-   app's rights, and finishes with `pocketside check`.
+   app's rights, enrolls the app over the LAN QR flow when LAN is chosen, and finishes with `pocketside check`.
 
 Where codes and permissions come from:
 
@@ -182,7 +217,8 @@ Unknown keys are kept; a wrong value counts as the default. A missing file is al
 
 | Setting | Default | Values | How to change |
 |---|---|---|---|
-| `port` | `47561` | 1024-65535 | Edit by hand, then run `pocketside setup` (the link binds only on the tailnet address). |
+| `port` | `47561` | 1024-65535 | Edit by hand, then run `pocketside setup` (the listener binds only on this computer's Tailscale address, or its first LAN address when `link` is `lan`; if a LAN firewall rule was added for the old port, run `sudo pocketside system link --undo` then `sudo pocketside system link`). |
+| `link` | `tailscale` | `tailscale`, `lan` | Setup's transport question on first run, or `pocketside set link tailscale\|lan` then `pocketside setup` (the service rebinds to the chosen transport's address). |
 | `size` | `auto` | `auto`, `small`, `large` | Panel (Size) or `pocketside set size VALUE` |
 | `quality` | `medium` | `low`, `medium`, `high` | Panel (Quality) or `pocketside set quality VALUE` |
 | `folders.photos` | `null` | absolute path or null | `pocketside set photos-folder PATH`; null uses your Pictures folder, with a "From phone" folder inside |
@@ -194,16 +230,26 @@ Other useful commands: `pocketside status`, `pocketside check`, `pocketside repo
 `pocketside reconnect`, `pocketside start`, `pocketside update`, `pocketside uninstall`, `pocketside setup
 calls`, `pocketside setup internet`, `pocketside model get|put [DIR]|remove`, and `pocketside system` (with no
 name it only lists its files; `sudo pocketside system NAME` installs them and `sudo pocketside system NAME
---undo` takes them back, with NAME `calls` or `internet`). Any program running as your user can run these
-commands; see [docs/security.md](docs/security.md).
+--undo` takes them back, with NAME `calls`, `internet` or `link`; `internet` and `link` need a terminal, and `link`
+is for the LAN firewall rule). Any program running as your user can run these commands; see
+[docs/security.md](docs/security.md).
 
 ## Privacy and security
 
 - **No analytics, telemetry or cloud.** There is no server of ours. Data stays on this computer and on your phone.
   The optional `internet` option makes reachability checks to Google's connectivity-check URL and Cloudflare's
   trace service (see [docs/privacy.md](docs/privacy.md)); nothing else leaves your devices.
-- **The link stays on your tailnet.** The service listens only on this computer's own Tailscale address, with
-  TLS 1.3 and pinned certificates made on the two devices. The phone dials in. Port 47561 by default.
+- **The link stays on your chosen network.** The service listens only on this computer's own Tailscale address
+  (default), or its first explicit local-network IPv4 address when `link` is `lan`; never on every interface.
+  TLS 1.3 with pinned certificates made on the two devices; the phone dials in. Port 47561 by default. No mDNS/NSD
+  discovery runs for the link. The LAN firewall rule is added only when you run `sudo pocketside system link`, is
+  scoped to one interface and port with comment `pocketside:link`, and is removed by `sudo pocketside system link
+  --undo`.
+- **Pairing.** The default Tailscale setup pairs the phone's app over adb's six-digit SPAKE2 pairing (on a
+  network you trust; full developer control of the phone). LAN mode adds a one-time QR/link enrollment: the token
+  is 128-bit, stored only as a SHA-256 hash, expires after 10 minutes, works once, and the phone sends it only
+  after verifying the computer certificate's exact SHA-256 fingerprint over TLS 1.3. Replacing an existing phone
+  or computer asks first.
 - **Off until chosen:** clipboard, login codes, replies, photos, saving shared files by themselves, opening shared
   links, keyboard shortcuts, the dock icon and every option.
 - **Alerts** are read by the phone app and sent over the link to this computer. While this computer is locked, no
@@ -224,11 +270,14 @@ commands; see [docs/security.md](docs/security.md).
   [docs/security.md](docs/security.md)). Shell access on the phone means full trust of the phone side. Rooted or
   modified phones, Android and vendor firmware bugs, Tailscale, scrcpy, physical access to unlocked devices, and
   other apps on the phone are outside the threat model.
-- **Root:** the core needs none. `calls` and `internet` have system files installed only by `sudo pocketside
-  system calls` / `sudo pocketside system internet` (internet needs a terminal). Every source is checked against
-  `system/SHA256SUMS`, each fixed file has a named mode and is recorded as kind `root` before placement, and
-  `sudo pocketside system NAME --undo` removes exactly those files (a changed file is left and named). The
-  checksum list lives in your own plugin tree, so use a copy you trust; uninstall asks you to undo the files first.
+- **Root:** the core needs none. `calls`, `internet` and the optional LAN firewall part (`link`) have system files
+  installed only by `sudo pocketside system calls` / `sudo pocketside system internet` / `sudo pocketside system
+  link` (`internet` and `link` need a terminal). Every source is checked against `system/SHA256SUMS`, each fixed
+  file has a named mode and is recorded as kind `root` before placement, and `sudo pocketside system NAME --undo`
+  removes exactly those files and its exact firewall rule (a changed file is left and named). For `link`, the
+  recorded file is `/etc/pocketside/link-rule` (600) and the rule is exactly `ufw allow in on LAN-INTERFACE proto
+  tcp to any port PORT comment pocketside:link`. The checksum list lives in your own plugin tree, so use a copy
+  you trust; uninstall asks you to undo the files first.
 
 Read more: [docs/privacy.md](docs/privacy.md), [docs/security.md](docs/security.md), and [docs/limits.md](docs/limits.md).
 
@@ -237,14 +286,27 @@ Read more: [docs/privacy.md](docs/privacy.md), [docs/security.md](docs/security.
 The full list is in [docs/limits.md](docs/limits.md). In short:
 
 - Only ever run on one Android phone with Android 17; other phones, Android 14-16 on a real phone, Omarchy 4.5,
-  other languages and a home folder with non-ASCII names are untested.
+  other languages and a home folder with non-ASCII names are untested. The product LAN transport and QR pairing
+  have sealed tests; product QR pairing and Android 17 local-network permission were validated on a real phone,
+  while a full setup/bridge run and long background use were not. There is no mDNS/NSD discovery and no camera
+  QR scanner.
+- Tailscale is the default transport, not a requirement in LAN mode, but the `internet` option still requires
+  Tailscale on both devices. In LAN mode the phone and computer must be on the same local network (Wi-Fi or a
+  cable on the same LAN); AP isolation or guest networks block them. UFW does not allow the port until you run
+  `sudo pocketside system link`; that rule covers only the chosen interface and port. Android 17's local-network
+  permission (`Nearby devices`) must be allowed for the app; if it is denied or revoked, the phone does not
+  dial over LAN. No mDNS/NSD discovery and no background foreground service are added for the LAN link; the helper
+  still depends on Wireless debugging, and the app does not keep itself alive on its own. LAN mode does not reach
+  devices on other networks.
 - Login-code detection misses about 8% of codes and wrongly takes about 2%; see the examples in
   [docs/limits.md](docs/limits.md).
 - `lock` and `apps` need Android 16 or newer; `add` and `search` need the phone's stock apps and Android 16 or newer.
 - The camera does not work over the phone's hotspot; it needs the phone and computer on the same Wi-Fi. It ends
   if nothing uses its picture for 2 minutes or after 2 hours.
-- Pairing needs a trusted network: the address, serial and model shown before the six digits are announced on the
-  local network, not verified; the six-digit code is the check. A paired computer has full control of the phone.
+- Wireless-debugging pairing needs a trusted network: the address, serial and model shown before the six digits
+  are announced on the local network, not verified; the six-digit code is the check. A paired computer has full
+  control of the phone. LAN QR pairing is pinned to the computer's certificate fingerprint and uses a one-time
+  token, but the link is still only on the local network.
 - Copying text while the phone is disconnected is not queued and sent later.
 - Alert text reaches this computer before the login-code filter drops it only on Android 14 and lower (or where
   the sensitive-notifications right is not granted); on Android 15+ switching `codes` off revokes that right.
@@ -259,8 +321,9 @@ The full list is in [docs/limits.md](docs/limits.md). In short:
   through Do Not Disturb; the `quiet` option's lease is not changed by calls. Switching `calls` off leaves the
   phone blocked in BlueZ until switched on or `sudo pocketside system calls --undo`. The card lasts 30 s; the
   guard's locked lease lasts 90 s; the WirePlumber path/version was not verified on the installed system.
-- Internet needs Tailscale, NetworkManager, UFW (or the route stays off), root system files and a phone that has
-  shared a network at least once. `sudo pocketside system internet` needs a terminal and prints the beacon SSID
+- Internet needs Tailscale on both (even when the link uses LAN), NetworkManager, UFW (or the route stays off),
+  root system files and a phone that has shared a network at least once. `sudo pocketside system internet` needs a
+  terminal and prints the beacon SSID
   and password once; a phone that has never shared a network must join that beacon by hand. Bluetooth-only is a
   slow last try sharing the calls lease (90 s locked); helper idles off after 150 s unseen / 180 s used; month
   bytes count only on the hotspot; no IPv6 promise.
@@ -271,7 +334,8 @@ The full list is in [docs/limits.md](docs/limits.md). In short:
 ## Troubleshooting
 
 - **`pocketside check`** reports the service, program, key and link state it reads from the service's state:
-  programs, scrcpy version, Tailscale here, keys, service, phone seen, helper, app, rights and screen.
+  programs, scrcpy version, `lan` (or Tailscale here when Tailscale is the transport or `internet` is on), keys,
+  service, phone seen, helper, app, rights and screen.
   `pocketside setup check` reports the same chain and also asks the phone for its paired status, app and rights.
   The first line that is wrong says what to do.
 - **`pocketside report`** prints the bug-report text described above. Paste it into a GitHub issue; it is never
@@ -280,9 +344,17 @@ The full list is in [docs/limits.md](docs/limits.md). In short:
 - **`pocketside status`** says whether the phone is connected and the battery level.
 - **The bar says "Finish the update"** after `omarchy plugin update`: run `pocketside update` in a terminal. The
   bar keeps the old code until restarted; `pocketside update` ends with `omarchy restart shell`.
-- **After a phone restart**, the screen needs Wireless debugging on, the same Wi-Fi as before and the computer
-  unlocked once. Alerts come back without that.
+- **After a phone restart**, the screen needs Wireless debugging on, the same Wi-Fi (or, in LAN mode, the same
+  local network reachability) as before and the computer unlocked once. Alerts come back without that.
 - **The phone's app was left out** at setup: the panel says alerts are left out. Run `pocketside setup app`.
+  In LAN mode this is also when the QR pairing link is shown if it was not enrolled yet.
+- **LAN does not connect**: check that both devices are on the same local network (AP isolation and guest
+  networks block it), that this computer has a usable LAN address, that UFW allows the port (run `sudo pocketside
+  system link` if UFW is on), and that Android 17's Nearby devices/local-network permission is allowed for
+  Pocketside. `pocketside check` shows the `lan` row and the phone connection row.
+- **Changed LAN address or port**: run `pocketside setup` again (and redo `sudo pocketside system link --undo`
+  then `sudo pocketside system link` after a port or interface change); the phone's stored address is updated by
+  a new LAN pairing link.
 - **The service isn't running**: `pocketside start`; if the plugin folder was removed on purpose, finish with
   `pocketside uninstall`.
 - **The plugin folder was removed while the service runs**: it shows "The plugin folder is gone; run pocketside
@@ -316,20 +388,21 @@ omarchy plugin remove harbor-initiative.pocketside
 `pocketside uninstall` asks you once, stops the service, and walks the list setup wrote (`placed.json`) backwards:
 it removes the program link, installed copies, keys, settings, unit, desktop entry, icon, dock pin, window rules
 file, the local model copy's pinned files, option memories and runtime files, the app on the phone (only if it is
-signed with this computer's key), the app's rights, this computer's pairing on the phone (only on exactly one
-match), and Pocketside's files on the phone by closed lists (leaving unknown files and subfolders named). Files
-waiting in the cache (`held/`) are named first ("save" or "drop"). Files you sent or saved from the phone stay in
-their "From phone" folders, and it says so.
+signed with this computer's key), the app's rights (including Android 17's local-network permission if setup gave
+it), this computer's pairing on the phone (only on exactly one match), and Pocketside's files on the phone by
+closed lists (leaving unknown files and subfolders named). Files waiting in the cache (`held/`) are named first
+("save" or "drop"). Files you sent or saved from the phone stay in their "From phone" folders, and it says so.
 
 If the phone is not in reach, it says so and leaves the phone items listed, keeping the minimal computer state
 needed for a second run. It also prints the by-hand steps: Settings > Apps > Pocketside > Uninstall; Developer
 options > Wireless debugging > Paired devices, remove this computer; then turn off Wireless debugging/Developer
-options and Tailscale on the phone yourself. Full details and the closed list of what may be left are in
-[docs/uninstall.md](docs/uninstall.md).
+options and Tailscale on the phone yourself if you used Tailscale. Full details and the closed list of what may be
+left are in [docs/uninstall.md](docs/uninstall.md).
 
-If `calls` or `internet` system files are recorded, uninstall stops, names the files and that you must take them
-out first with `sudo pocketside system calls --undo` or `sudo pocketside system internet --undo`; it removes
-nothing until they are gone.
+If `calls`, `internet` or `link` system files are recorded, uninstall stops, names the files and that you must
+take them out first with `sudo pocketside system calls --undo`, `sudo pocketside system internet --undo` or
+`sudo pocketside system link --undo`; it removes nothing until they are gone. For `link`, that removes the
+recorded `/etc/pocketside/link-rule` marker and the exact UFW rule with comment `pocketside:link`.
 
 ## Licence
 

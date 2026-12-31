@@ -57,7 +57,7 @@ try:
     settle()
     L.check("an older plugin: nothing is said", need() != "service_old")
 
-    manifest.write_text(json.dumps({"version": "0.1.0"}))
+    manifest.write_text(json.dumps({"version": "0.1.1"}))
     settle()
     L.check("the same version: nothing is said", need() != "service_old")
 
@@ -73,7 +73,7 @@ try:
     s = box.wait_state(lambda s: (s.get("needs") or {}).get("code") == "service_old", 5)
     L.check("placed.json names the plugin again: service_old comes back", bool(s))
 
-    manifest.write_text(json.dumps({"version": "0.1.0"}))
+    manifest.write_text(json.dumps({"version": "0.1.1"}))
     L.check("the plugin is the same again: service_old goes at once",
             bool(box.wait_state(lambda s: need() != "service_old", 5)))
 finally:

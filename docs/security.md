@@ -6,48 +6,101 @@ below give the security answer of each one.
 
 ## Trust model in one paragraph
 
-Pocketside connects one computer and one phone over your Tailscale tailnet. The phone dials the computer; the
-computer listens only on its own tailnet address. Both sides pin each other's self-signed certificate. On the
-phone, the helper runs with Android's developer (adb shell) rights: **shell access on the phone is full trust of
-the phone side.** On the computer, **any program running as your user is equivalent to you**: it can run every
-`pocketside` command and read the runtime state, keys and settings. That is accepted, not hidden; what it means
-for each option is below. A locked computer hides alert titles/text, suppresses service pop-ups, and gates the
-bar: no panel or menu opens and tiles/rows do nothing except closing the phone's window; option windows are
-hidden and commands that would open or show something are refused. The `ring` command (`pocketside ring on|off`)
-still works while locked, but its bar tile and menu row do not. If the plugin folder named by `placed.json` is
-deleted while the service runs, the service cuts the link to the phone, shows "The plugin folder is gone; run
-pocketside uninstall to finish." as its one need, logs one fixed line, and deletes nothing (keys, record and
-files stay; the phone cannot link again until uninstall or the folder is restored).
+Pocketside connects one computer and one phone over a chosen link transport: the default Tailscale tailnet, or
+the opt-in LAN transport on the same local network. The phone dials the computer; the computer listens only on one
+explicit address of the chosen transport (its own tailnet address, or its first usable local-network IPv4
+address). Both sides pin each other's self-signed certificate. LAN QR pairing adds a separate, short-lived,
+single-use enrollment token on the same port. On the phone, the helper runs with Android's developer (adb shell)
+rights: **shell access on the phone is full trust of the phone side.** On the computer, **any program running as
+your user is equivalent to you**: it can run every `pocketside` command and read the runtime state, keys and
+settings. That is accepted, not hidden; what it means for each option is below. A locked computer hides alert
+titles/text, suppresses service pop-ups, and gates the bar: no panel or menu opens and tiles/rows do nothing
+except closing the phone's window; option windows are hidden and commands that would open or show something are
+refused. The `ring` command (`pocketside ring on|off`) still works while locked, but its bar tile and menu row do
+not. If the plugin folder named by `placed.json` is deleted while the service runs, the service cuts the link to
+the phone, shows "The plugin folder is gone; run pocketside uninstall to finish." as its one need, logs one fixed
+line, and deletes nothing (keys, record and files stay; the phone cannot link again until uninstall or the folder
+is restored).
 
 ## Network listener and link
 
-- **Address:** only this computer's own tailnet address, read from `tailscale status --json`, which must lie in
-  `100.64.0.0/10`; no setting changes that. If Tailscale is off or the address is not on the tailnet, the
-  service does not listen. Another tailnet address after a restart is written to the phone by setup's link
-  step.
+- **Transport choice:** `settings.json` `link` is `tailscale` by default or `lan` when chosen explicitly. The
+  service reads it live and rebinds; it is never switched automatically.
+- **Tailscale address:** in the default transport the listener binds only this computer's own tailnet address,
+  read from `tailscale status --json`, which must lie in `100.64.0.0/10`; no setting changes that. If Tailscale is
+  off or the address is not on the tailnet, the service does not listen. Another tailnet address after a restart
+  is written to the phone by setup's link step.
+- **LAN address:** in the LAN transport the service asks the kernel (`ip -4 -o addr show scope global`) for this
+  computer's IPv4 addresses and keeps only RFC1918 (`10/8`, `172.16/12`, `192.168/16`) and link-local
+  (`169.254/16`) addresses on non-virtual interfaces (loopback, Tailscale, WireGuard, Docker/bridge/veth/tun/tap,
+  podman, CNI, ZeroTier etc. are excluded). It binds only the first usable address, preferring the default-route
+  interface, and never binds `0.0.0.0` or `::`; it does not call Tailscale in LAN mode. If the address changes or
+  disappears the old socket is closed and the service rebinds (or waits with the `lan_off_here` reason when there
+  is none). No listener is left on a removed address, and the address is not written to the log or state.
 - **Encryption:** TLS 1.3, both sides with a pinned certificate made on the device; the phone dials in. A wrong
   certificate is refused and gives a warning at most once an hour. There is no unauthenticated command channel.
 - **Limits:** unproven connections are limited (8 per address, 32 in all); a line is at most 64 KB; data streams
   need a one-time ticket that expires after 15 s; fields are checked and a bridge refuses unknown fields. The
-  default port is 47561 (`settings.json`; edit by hand then run `pocketside setup`).
-- **Tailnet ACLs and firewall:** Pocketside adds no rule for its link. Omarchy's firewall stays on; only the
-  optional `internet` option adds per-interface DHCP/DNS rules for its own NetworkManager connections (never a
-  global port, never 47561, never Tailscale's interface). Limit who can reach port 47561 in your Tailscale ACLs
-  if your tailnet has other devices.
+  default port is 47561 (`settings.json`; edit by hand then run `pocketside setup`). These limits and the pinned
+  TLS listener are shared by both transports; LAN does not add a weaker path.
+- **Firewall:** in the Tailscale transport Pocketside adds no rule. In the LAN transport a default UFW input policy
+  otherwise drops the port; the rule is added only when the user runs `sudo pocketside system link` in a terminal,
+  with `link` set to `lan` and a valid port. It adds exactly one interface- and port-scoped rule
+  (`ufw allow in on LAN-INTERFACE proto tcp to any port PORT comment pocketside:link`) and records
+  `/etc/pocketside/link-rule` (root 600) as a `root` item in `placed.json`. It never adds a global port rule, never
+  a rule on Tailscale's interface, and setup itself never runs sudo or changes the firewall. `--undo` removes only
+  rules of that exact shape and comment (never another `pocketside-*` rule, a person's rule or a Tailscale rule)
+  and the marker; if UFW refuses it leaves the marker and record and says so. Only the optional `internet` option
+  additionally adds per-interface DHCP/DNS rules for its own NetworkManager connections (never a global port,
+  never 47561, never Tailscale's interface).
 
 ## Pairing and keys
 
-- Pairing uses the six-digit code shown on the phone's *Pair device with pairing code* page, over the local
-  network. Setup shows the address, serial and model or name that the phone announces over the local network,
-  as `The network lists a phone at ADDRESS: serial SERIAL, model MODEL.` (or without the model), and asks you to
-  check it is your phone before you type the code. The six-digit code from the phone's screen is the
-  out-of-band check (`adb` pairing is SPAKE2); the announced identity is not cryptographically verified. These
-  mDNS announcements are unauthenticated: a device on the same LAN can announce the same services. Checking the
-  shown address/serial/model against your phone and comparing the six-digit code on a trusted network are the
-  mitigations. Setup hands the code to `adb pair` on standard input and reads the serial from the phone it
-  connected to, comparing it with the announced serial; later connections go only to that serial, which is
-  announced on the local network and checked against the phone's answer but is not a pinned identity. Pair only
-  on a network you trust: a paired computer has full control of the phone while Wireless debugging is on.
+- **adb pairing (both transports):** pairing for installing the helper and starting it uses the six-digit code
+  shown on the phone's *Pair device with pairing code* page, over the local network. Setup shows the address,
+  serial and model or name that the phone announces over the local network, as `The network lists a phone at
+  ADDRESS: serial SERIAL, model MODEL.` (or without the model), and asks you to check it is your phone before you
+  type the code. The six-digit code from the phone's screen is the out-of-band check (`adb` pairing is SPAKE2);
+  the announced identity is not cryptographically verified. These mDNS announcements are unauthenticated: a device
+  on the same LAN can announce the same services. Checking the shown address/serial/model against your phone and
+  comparing the six-digit code on a trusted network are the mitigations. Setup hands the code to `adb pair` on
+  standard input and reads the serial from the phone it connected to, comparing it with the announced serial;
+  later connections go only to that serial, which is announced on the local network and checked against the
+  phone's answer but is not a pinned identity. Pair only on a network you trust: a paired computer has full
+  control of the phone while Wireless debugging is on.
+- **LAN QR enrollment (LAN transport only):** setup shows a `pocketside://pair?v=1&id=...&fp=...&ep=...&token=...
+  &exp=...` link (and a terminal QR when `qrencode` is installed). The host certificate's exact DER SHA-256
+  fingerprint is in `fp`; the phone verifies it during TLS 1.3 before sending anything, so there is no
+  trust-on-first-use and no plaintext fallback. The 128-bit token (`token`, 32 hex) is single-use, stored on the
+  host only as a SHA-256 hash in `~/.config/pocketside/link/pair.json` (600) with its expiry and a replace flag,
+  and removed on success or timeout. While an active pairing record exists, the listener uses a separate TLS 1.3
+  pairing context: the host presents its certificate, requests no client certificate, has no session tickets, and
+  serves only the bounded enrollment line `PAIR <token> <base64 DER phone cert>` (4096-byte line, 15 s limit).
+  It replies with fixed `OK <16-hex host id>` or `ERR protocol|token|pair`; wrong/expired/replayed tokens and bad
+  lines are refused and logged as fixed forms without the token, address or certificate. A successful enrollment
+  removes `pair.json`; normal pinned app/bridge JSON is never served on the pairing context, and replay after the
+  record is removed fails the normal pinned-certificate check. The phone's app certificate is pinned by setup as
+  `app.crt` (600) only after the phone's enrollment certificate is written to `pair-phone.crt` (600) and checked;
+  both temporary files are removed. An existing `app.crt` requires an explicit replace confirmation on the
+  computer, and the phone asks before forgetting a different computer's pairing. Cancelling either question
+  changes nothing.
+- **One phone; replacement and revocation:** the host accepts only the pinned `bridge.crt` and `app.crt`
+  certificates. Replacing a phone through setup's confirmation (or the phone's replace confirmation) replaces the
+  pin and forgets the old pairing; uninstall removes the recorded pins (`app.crt`, `bridge.crt`) and keys. There
+  is no separate revoke command; a removed/replaced pin no longer authenticates. The obsolete token cannot be
+  replayed after use. The phone stores no token, link, endpoint or fingerprint in logs; its prefs hold the pinned
+  computer certificate, host id, first host/port, the ordered endpoint list and the alert secret, and a new
+  computer gets a new secret.
+- **Android 17 local-network permission:** the phone app checks `ACCESS_LOCAL_NETWORK` before opening a LAN
+  socket on Android 17+; the pairing screen asks for it with a one-sentence reason and opens app settings on
+  denial. A refused permission opens no socket and pairs nothing. Setup grants the permission over adb in LAN
+  mode and `pocketside check` reports it; revoking it in Android stops the app's LAN dial and surfaces the
+  permission state. This gate is in the app; the adb-shell helper's own LAN dial is not gated by the app
+  permission in code; the app's Android 17 local-network permission flow was validated on a real phone, while the
+helper's LAN dial was not exercised by a full setup/bridge run.
+- **Key files and adb isolation:** the computer keeps `computer.key`/`computer.crt`, signing key, adb key, `host.id`,
+  `pair.json`, `pair-phone.crt` and `app.crt` under `~/.config/pocketside/` with mode 600 (directories private).
+  The service loads the link key without re-checking its mode, so keep it 600 yourself if you copy or restore it.
 - Pocketside uses its own adb server on port 5041, its own HOME/key folder (`~/.config/pocketside/adb/`) and never
   starts, stops or uses your own adb server on 5037. It stops its own server at the end of each step and on
   uninstall.
@@ -182,26 +235,31 @@ was checked by hand during development). The program is compiled on your compute
   unlock-only notice.
 - **folio:** sends only the files you choose from its menu; no folder.
 
-## Root system files (`calls` and `internet`)
+## Root system files and LAN firewall (`calls`, `internet`, `link`)
 
-Neither option is on by default, and neither installs anything root by itself. Each has a closed list of fixed
-system files placed only by `sudo pocketside system NAME` (with NAME `calls` or `internet`; `internet` also needs a
-terminal because it prints the beacon secret once on first install). `pocketside system` with no name only prints
-the exact files, modes, owners and why, and changes nothing. Before any copy, every source under `system/` is
-verified against `system/SHA256SUMS`; the copy goes to a root-owned fixed path with its named mode (calls:
-`/usr/local/lib/pocketside/boot-block.sh` 755, `/etc/pocketside/phone-bt` 600,
-`/etc/systemd/system/pocketside-boot-block.service` 644,
+`calls` and `internet` are options off by default; `link` is the optional firewall half of the LAN transport.
+None installs anything root by itself, and none is installed by setup. Each has a closed list of fixed root items
+placed only by `sudo pocketside system NAME` (with NAME `calls`, `internet` or `link`; `internet` and `link` also
+need a terminal). `pocketside system` with no name only prints the exact files, modes, owners and why, and changes
+nothing. Before any copy, every source under `system/` is verified against `system/SHA256SUMS`; the copy goes to a
+root-owned fixed path with its named mode (calls: `/usr/local/lib/pocketside/boot-block.sh` 755,
+`/etc/pocketside/phone-bt` 600, `/etc/systemd/system/pocketside-boot-block.service` 644,
 `/etc/wireplumber/wireplumber.conf.d/zz-pocketside-calls.conf` 644; internet: three NetworkManager profiles 600,
 `/etc/NetworkManager/dispatcher.d/90-pocketside-internet` 755 and
-`/usr/local/lib/pocketside/internet-fw.sh` 755); each file is recorded as kind `root` before it is placed.
-`sudo pocketside system NAME --undo` removes exactly the recorded files and records after checking their marks,
-leaves a changed file and names it, and never touches shared folders (it also disables the boot unit and unblocks
-the phone for calls, and removes only the UFW rules whose comments name Pocketside's three fixed connections,
-never another `pocketside-*` rule or a Tailscale interface). The root NetworkManager dispatcher and firewall
-helper accept exactly those three connection IDs and ignore Tailscale interfaces. Root refuses symlinked
-state/config folders and never changes ownership or modes through a symlink (its own `placed.json` and the
-folders under the user's state folder are opened without following symlinks). Uninstall refuses and names the
-recorded files while any root item exists, and removes nothing until the files are taken out.
+`/usr/local/lib/pocketside/internet-fw.sh` 755; link: `/etc/pocketside/link-rule` 600 generated from the chosen
+interface and port); each file is recorded as kind `root` before it is placed. `sudo pocketside system NAME
+--undo` removes exactly the recorded files and records after checking their marks, leaves a changed file and names
+it, and never touches shared folders (it also disables the boot unit and unblocks the phone for calls, removes
+only the UFW rules whose comments name Pocketside's three fixed connections for internet, never another
+`pocketside-*` rule or a Tailscale interface, and for `link` removes only the exact `pocketside:link`
+interface/port rule and marker). The root NetworkManager dispatcher and firewall helper accept exactly those three
+connection IDs and ignore Tailscale interfaces. For `link`, `_lan_target` requires `link=lan`, a valid port and an
+RFC1918/link-local IPv4 address on a real interface (default-route interface preferred), never loopback or a
+virtual interface; adding the rule is idempotent and refuses if UFW is missing or reports an error, changing
+nothing. Root refuses symlinked state/config folders and never changes ownership or modes through a symlink (its
+own `placed.json` and the folders under the user's state folder are opened without following symlinks). Uninstall
+refuses and names the recorded files while any root item exists, and removes nothing until the files are taken
+out.
 
 **Residual limit:** `system/SHA256SUMS` and the source files live in the user's own plugin tree; the
 checksum is not a proof against a same-user attacker who changes both the source and the list. The check protects
@@ -228,8 +286,8 @@ is the moment the person gives root, so read the printed list and use a plugin t
   Bluetooth chip or phone; the WirePlumber path/version acceptance was not verified on the installed system.
   The option's own check is that the rule file matches this phone's card and holds the rejection; it cannot
   prove WirePlumber loaded it.
-- **internet** needs Tailscale on both, NetworkManager and UFW (if UFW cannot scope by interface the own-network
-  route stays off with a sentence) and its root system files. On activation only DHCP (67/68 UDP) and DNS (53
+- **internet** needs Tailscale on both (even when `link` is `lan`), NetworkManager and UFW (if UFW cannot scope by
+  interface the own-network route stays off with a sentence) and its root system files. On activation only DHCP (67/68 UDP) and DNS (53
   UDP/TCP) are allowed on that connection's interface, with comment `pocketside:<connection>`; removed on down and
   `--undo`; never a global port, never 47561, never Tailscale's interface; the helper itself adds no forwarding
   rules. NetworkManager's `shared` mode for the beacon profile does enable IPv4 forwarding/NAT on that beacon
@@ -250,9 +308,9 @@ is the moment the person gives root, so read the printed list and use a plugin t
   hand; a phone that has never shared a network cannot be armed automatically. No network name, SSID or address is
   logged or in state; Bluetooth-only internet is a slow last try sharing the call link's lease with a 90 s locked
   limit; month byte counts come from the hotspot interface only; no IPv6 promise. Any same-user program can send
-  `internet phone|wifi|cancel` (it cannot open a port or make a profile); Tailscale is required and the option
-  opens no listener of its own. Not tested on a clean account, another computer, another phone, or the installed
-  NetworkManager/UFW versions.
+  `internet phone|wifi|cancel` (it cannot open a port or make a profile); Tailscale is required (also in LAN mode)
+  and the option opens no listener of its own. Not tested on a clean account, another computer, another phone, or
+  the installed NetworkManager/UFW versions.
 
 ## "What needs me?" (option `judge`)
 
@@ -297,8 +355,15 @@ unlocked. The model is Apache-2.0, llama.cpp is MIT; the NOTICE is generated by 
 
 **Kept out:**
 
-- Other devices on the network or tailnet: the listener is on the tailnet address only, requires pinned
-  certificates, and ignores connections that do not prove themselves.
+- Other devices on the network or tailnet: the listener is on one explicit tailnet or LAN address only, requires
+  pinned certificates, and ignores connections that do not prove themselves. In LAN mode, peers without the
+  pinned certificates cannot use the link; enrollment requires the active single-use token and a phone
+  certificate, and expires or is consumed after use. Network peers can still reach the listening port subject to
+  the user's firewall and try a TLS handshake; failed attempts are rate-limited in the log and a wrong certificate
+  raises the warning at most once an hour.
+- **LAN local-network permission and firewall:** the phone app does not open a LAN socket without Android 17's
+  local-network permission, and the computer adds no LAN firewall rule unless the user explicitly runs `sudo
+  pocketside system link`; the rule is not a global port or Tailscale interface.
 - Other apps on the phone: they cannot use the notification listener (only Android binds it), cannot call the
   app's non-exported parts, and the `Setup` receiver is restricted to developer tools and this computer's pinned
   certificate; the app's door provider is exported with `DUMP` and accepts only uid 2000 (shell). Sharing from
@@ -308,6 +373,9 @@ unlocked. The model is Apache-2.0, llama.cpp is MIT; the NOTICE is generated by 
   nothing except closing the phone window; camera has notices; the lock card asks Android's secure screen; a
   locked computer hides option windows.
 - Network peers without the pinned certificates, and a wrong-certificate device.
+- **LAN enrollment without the token:** without the active token hash or an accepting phone certificate, a LAN
+  peer cannot enroll; a stale/replayed token is refused. A peer that obtains the live token before use can attempt
+  enrollment, which is why the token is single-use, short-lived and shown only to you.
 
 **Not kept out:**
 
@@ -319,7 +387,9 @@ unlocked. The model is Apache-2.0, llama.cpp is MIT; the NOTICE is generated by 
 - **Shell on the phone**, or a rooted/modified phone: full control of the phone side.
 - **Physical access** to an unlocked computer or phone; **Android, vendor firmware, Tailscale or scrcpy bugs**;
   **other apps on the phone** reading what they can normally see; **third-party notification content**; a user who
-  runs their own shell on the phone.
+  runs their own shell on the phone; **local-network conditions** such as AP isolation, guest networks, routers or
+  other devices on the same LAN, and anyone who obtains a valid pairing link/token before it is consumed or
+  expires (the token is shown in the terminal/QR and is single-use).
 
 ## Reporting a vulnerability
 

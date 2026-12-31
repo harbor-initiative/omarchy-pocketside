@@ -22,6 +22,11 @@ Common rules:
   system internet`; without them they are not ready and say `<title> needs its system files. Run: sudo pocketside
   system <name>`. `pocketside system` alone lists the files and changes nothing; `sudo pocketside system NAME
   --undo` removes them.
+- The default link transport is Tailscale. The opt-in LAN transport (`link=lan`) removes the Tailscale account
+  requirement for the core link; setup skips the `tailscale` package check in LAN mode. It still requires the same local
+  network for the phone and computer; see [setup.md](setup.md), [limits.md](limits.md) and [security.md](security.md).
+  The `internet` option below still requires Tailscale on both regardless of the link transport. The LAN firewall
+  rule is a separate root part, `sudo pocketside system link` (undo with `--undo`), not an option.
 - On a locked computer, an option shows no title, text, file name or photo name and refuses commands that open or
   show something; the bar opens no panel or menu and its tiles/rows do nothing except closing the phone's window.
   Option windows are hidden. The `ring` command works while locked, but its bar tile and row cannot be used until
@@ -425,7 +430,8 @@ sound stay on the phone."
 **Switch text:** "Uses your phone's hotspot on this computer when there is no network. It needs Tailscale and the
 system files this option asks for."
 
-- **Requirements:** Tailscale on both; NetworkManager and UFW (if UFW cannot scope rules by interface, the
+- **Requirements:** Tailscale on both, even when the link transport is LAN; NetworkManager and UFW (if UFW cannot
+  scope rules by interface, the
   own-network/beacon route stays off with a sentence); programs `nmcli`, `bluetoothctl`, `iw`, `curl`, `ip`,
   `tailscale`; packages `networkmanager`, `bluez-utils`, `iw`, `curl`, `iproute2`, `tailscale`; root system files
   installed by `sudo pocketside system internet` (needs a terminal); phone shell scripts pushed by the arming
@@ -454,7 +460,8 @@ system files this option asks for."
   connections, with comment `pocketside:<connection>`, removed on down and on `--undo`; the NetworkManager beacon
   profile uses shared mode, which enables IPv4 forwarding/NAT on that beacon interface while armed, while the
   firewall helper itself adds no forwarding rules); never stores the hotspot
-  name/key, network name or address in state, logs, pop-ups or notifications; never works without Tailscale;
+  name/key, network name or address in state, logs, pop-ups or notifications; never works without Tailscale on
+  both (choosing the LAN link transport does not replace it);
   never arms a phone that has never shared a network (it must be on the same Wi-Fi or join the beacon by hand);
   never turns on a person's own hotspot or stops one it did not start; never leaves a changed root file removed
   by undo.

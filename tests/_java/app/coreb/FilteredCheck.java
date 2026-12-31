@@ -25,7 +25,7 @@ public final class FilteredCheck {
             catch (Throwable t) { noLinkOk = false; }
             check("a Do Not Disturb change with no link does nothing and does not throw", noLinkOk, "threw");
 
-            FakeContext ctx = new FakeContext("0.1.0");
+            FakeContext ctx = new FakeContext("0.1.1");
             AtomicReference<Link> seenLink = new AtomicReference<>();
             AtomicInteger seenFilter = new AtomicInteger(-1);
             AtomicReference<Thread> seenThread = new AtomicReference<>();

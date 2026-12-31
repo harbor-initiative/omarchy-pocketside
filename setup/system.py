@@ -10,11 +10,13 @@ installer runs as root only through sudo by the person; tests pass a stand-in ro
 """
 import contextlib
 import hashlib
+import ipaddress
 import json
 import os
 import pwd
 import re
 import secrets
+import shlex
 import stat
 import subprocess
 import sys
@@ -22,6 +24,7 @@ from pathlib import Path
 
 import common
 import placed
+import settings
 from placed import Refused
 
 SRC = Path(__file__).resolve().parent.parent
@@ -29,13 +32,21 @@ SYSTEM = SRC / "system"
 SYSTEM_JSON = SYSTEM / "internet" / "system.json"
 ADDRESS = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
 HEX = re.compile(r"[0-9a-f]{64}")
-PARTS = ("calls", "internet")
+PARTS = ("calls", "internet", "link")
 OWNED_DIRS = ("/etc/pocketside", "/usr/local/lib/pocketside")
-USE = "Use: pocketside system NAME [--undo], with NAME calls or internet."
+USE = "Use: pocketside system NAME [--undo], with NAME calls, internet or link."
 NEED_SUDO = "Run it with sudo: sudo pocketside system {name}"
 NEED_OWNER = "Run it as your own user: sudo pocketside system {name}"
 NEED_TTY = "Run it in a terminal: sudo pocketside system internet"
+NEED_TTY_LINK = "Run it in a terminal: sudo pocketside system link"
 NEED_SETUP = "Run: pocketside setup internet"
+NEED_LINK = "LAN is not chosen in the settings. Run: pocketside setup and choose the local network."
+NO_LAN_ADDRESS = "No local network address was found on this computer, so no firewall rule was added."
+NO_LAN_IFACE = "The local network address has no usable network interface, so no firewall rule was added."
+BAD_PORT = "The port in the settings is not a valid port, so no firewall rule was added."
+UFW_MISSING = "ufw was not found, so no firewall rule was added or removed."
+FIREWALL_READ_FAILED = "The firewall rules could not be read, so nothing was changed."
+FIREWALL_ADD_FAILED = "The firewall rule could not be added; nothing was changed."
 NO_CALLS_ADDRESS = "The phone's Bluetooth address is missing or not one address. Run: pocketside setup calls"
 NO_UNBLOCK = "No phone address to unblock; nothing removed."
 UNBLOCK_FAILED = "Couldn't unblock the phone in Bluetooth, so nothing was removed. Run this again."
@@ -48,6 +59,16 @@ UPDATED = "Updated the system files for {name}."
 ALREADY = "The system files for {name} are already installed."
 REMOVED = "Removed the system files for {name}."
 FIREWALL_FAILED = "The firewall rules could not be removed, so nothing was removed."
+LINK_COMMENT = "pocketside:link"
+LINK_IFACE = re.compile(r"[A-Za-z0-9_.-]{1,15}")
+LINK_VIRTUAL = ("tailscale", "docker", "veth", "br-", "virbr", "tun", "tap", "wg", "zt", "podman", "cni", "flannel")
+LAN_NETS = (ipaddress.ip_network("10.0.0.0/8"), ipaddress.ip_network("172.16.0.0/12"),
+            ipaddress.ip_network("192.168.0.0/16"), ipaddress.ip_network("169.254.0.0/16"))
+# The link part: one generated marker file, so the rule it added is recorded and uninstall names its undo.
+LINK_FILES = (
+    {"dest": "/etc/pocketside/link-rule", "mode": 0o600, "source": None,
+     "why": "records the firewall rule Pocketside added for its LAN link"},
+)
 
 # The calls part: the fixed files and the two generated ones.
 CALLS_FILES = (
@@ -107,6 +128,8 @@ def destinations(owner):
         return {e["dest"]: dict(e) for e in CALLS_FILES}
     if owner == "internet":
         return {e["dest"]: dict(e) for e in _load_internet()}
+    if owner == "link":
+        return {e["dest"]: dict(e) for e in LINK_FILES}
     return {}
 
 
@@ -159,6 +182,8 @@ def verify_sources(owner):
     """Refuse unless every file of system/NAME is in system/SHA256SUMS with its size and sha256, and matches."""
     if owner not in PARTS:
         raise Refused(BAD_SOURCES, "sources")
+    if owner == "link":
+        return _parse_sums()
     sums = _parse_sums()
     folder = SYSTEM / owner
     if not folder.is_dir():
@@ -340,6 +365,10 @@ def _existing_value(text, key):
     return None
 
 
+def _link_payload(iface, port):
+    return {"/etc/pocketside/link-rule": f"iface={iface}\nport={port}\ncomment={LINK_COMMENT}\n".encode()}
+
+
 def _calls_payload(person=None):
     address = _read_calls(person)
     if address is None:
@@ -450,6 +479,143 @@ def _unblock(address):
     return done
 
 
+def _lan_ipv4(text):
+    """True for an RFC1918 or link-local IPv4 address, as the LAN adapter allows."""
+    try:
+        ip = ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return type(ip) is ipaddress.IPv4Address and any(ip in net for net in LAN_NETS)
+
+
+def _iface_ok(name):
+    """A plain interface name, never loopback, a virtual bridge or a Tailscale interface."""
+    return (isinstance(name, str) and LINK_IFACE.fullmatch(name) is not None and name != "lo"
+            and not name.lower().startswith(LINK_VIRTUAL))
+
+
+def _lan_candidates(addresses):
+    """[(iface, address)] from the kernel's ip view, keeping only addresses in `addresses` on a usable interface."""
+    ok, text = common.out("ip", "-4", "-o", "addr", "show")
+    if not ok:
+        return []
+    wanted = set(addresses)
+    found = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 4 or parts[0][-1:] != ":" or parts[2] != "inet":
+            continue
+        iface = parts[1].rstrip("\\")
+        addr = parts[3].split("/", 1)[0]
+        if addr in wanted and _lan_ipv4(addr) and _iface_ok(iface):
+            found.append((iface, addr))
+    return found
+
+
+def _link_settings(person=None):
+    """The link and port settings for this run; when a person is named, read their own settings file."""
+    if person is None:
+        data = settings.load()
+        return data.get("link"), data.get("port")
+    path = Path(person["config"]) / "pocketside" / "settings.json"
+    raw = _read_regular(path, 65536)
+    try:
+        data = json.loads(raw.decode("utf-8")) if raw is not None else {}
+    except (UnicodeDecodeError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    link = data.get("link") if data.get("link") in ("lan", "tailscale") else "tailscale"
+    port = data.get("port")
+    return link, port if type(port) is int and 1024 <= port <= 65535 else 47561
+
+
+def _lan_target(person=None):
+    """(iface, port, address) for the chosen LAN transport, refused with one sentence when it is not usable."""
+    link, port = _link_settings(person)
+    if link != "lan":
+        raise Refused(NEED_LINK, "lan_not_chosen")
+    if type(port) is not int or not 1024 <= port <= 65535:
+        raise Refused(BAD_PORT, "port")
+    addresses = common.lan_addresses() or []
+    addresses = [a for a in addresses if isinstance(a, str) and _lan_ipv4(a)]
+    if not addresses:
+        raise Refused(NO_LAN_ADDRESS, "lan_address")
+    candidates = _lan_candidates(addresses)
+    if not candidates:
+        raise Refused(NO_LAN_IFACE, "lan_iface")
+    default = None
+    with contextlib.suppress(Exception):
+        default = common.default_route_device()
+    chosen = next((c for c in candidates if c[0] == default), candidates[0])
+    return chosen[0], port, chosen[1]
+
+
+def _link_spec(iface, port):
+    """The one interface- and port-scoped UFW rule for Pocketside's LAN link."""
+    return ["allow", "in", "on", iface, "proto", "tcp", "to", "any", "port", str(port), "comment", LINK_COMMENT]
+
+
+def _link_rules(text):
+    """[(iface, port)] for added rules whose exact shape and comment are Pocketside's link rule."""
+    found = set()
+    for line in text.splitlines():
+        try:
+            tokens = shlex.split(line)
+        except ValueError:
+            continue
+        if len(tokens) < 10 or tokens[:4] != ["ufw", "allow", "in", "on"]:
+            continue
+        iface = tokens[4]
+        if not _iface_ok(iface):
+            continue
+        rest = tokens[5:]
+        values = {}
+        for i, token in enumerate(rest[:-1]):
+            if token == "comment":
+                values["comment"] = rest[i + 1]
+            elif token == "proto":
+                values["proto"] = rest[i + 1]
+            elif token == "to":
+                values["to"] = rest[i + 1]
+            elif token == "port":
+                values["port"] = rest[i + 1]
+        if (values.get("comment") == LINK_COMMENT and values.get("proto") == "tcp"
+                and values.get("to") == "any" and values.get("port", "").isdigit()
+                and 1 <= int(values["port"]) <= 65535):
+            found.add((iface, int(values["port"])))
+    return sorted(found)
+
+
+def _link_firewall_add(iface, port):
+    """Add the link rule when absent; True when it was added, False when it was already there. Refused otherwise."""
+    p = _ufw(["show", "added"])
+    if p is None:
+        raise Refused(UFW_MISSING, "ufw")
+    if p.returncode != 0:
+        raise Refused(FIREWALL_READ_FAILED, "firewall")
+    if (iface, port) in _link_rules(p.stdout):
+        return False
+    r = _ufw(_link_spec(iface, port))
+    if r is None:
+        raise Refused(UFW_MISSING, "ufw")
+    if r.returncode != 0:
+        raise Refused(FIREWALL_ADD_FAILED, "firewall")
+    return True
+
+
+def _link_firewall_undo():
+    """Remove only rules of the exact pocketside:link shape, leaving every internet and other rule."""
+    p = _ufw(["show", "added"])
+    if p is None or p.returncode != 0:
+        return False
+    for iface, port in _link_rules(p.stdout):
+        r = _ufw(["--force", "delete", *_link_spec(iface, port)])
+        if r is None or r.returncode != 0:
+            return False
+    return True
+
+
 def _rule_specs(iface, conn):
     """The four per-interface firewall rules as ufw arguments (allow ...)."""
     comment = "pocketside:" + conn
@@ -551,13 +717,17 @@ def _report_left(out, results):
 
 def install(name, root="/", rec=None, out=print, tty=True, person=None):
     """Place `name`'s system files under `root` (a stand-in tree in tests, "/" in use) and record each as kind
-    `root`. Returns 0, 1 with one sentence, or 2 when internet is asked for without a terminal."""
+    `root`. Returns 0, 1 with one sentence, or 2 when internet or link is asked for without a terminal."""
     if name not in PARTS:
         out(USE)
         return 2
     if name == "internet" and not tty:
         out(NEED_TTY)
         return 2
+    if name == "link" and not tty:
+        out(NEED_TTY_LINK)
+        return 2
+    link_target = None
     try:
         verify_sources(name)
         if rec is None:
@@ -566,12 +736,23 @@ def install(name, root="/", rec=None, out=print, tty=True, person=None):
             data = _calls_payload(person)
             conf = None
             beacon = None
+        elif name == "link":
+            link_target = _lan_target(person)
+            data = _link_payload(link_target[0], link_target[1])
+            conf = None
+            beacon = None
         else:
             data, conf, beacon = _internet_payload(person, rec, root)
         _preflight(rec, name, data, root)
     except Refused as e:
         out(e.text)
         return 1
+    if name == "link":
+        try:
+            _link_firewall_add(link_target[0], link_target[1])
+        except Refused as e:
+            out(e.text)
+            return 1
     if conf is not None:
         with contextlib.suppress(OSError):
             os.unlink(conf)
@@ -635,6 +816,10 @@ def undo(name, root="/", rec=None, out=print, person=None):
         _systemctl("disable", UNIT)
     elif name == "internet":
         if not _firewall_undo():
+            out(FIREWALL_FAILED)
+            return 1
+    elif name == "link":
+        if not _link_firewall_undo():
             out(FIREWALL_FAILED)
             return 1
     results = rec.take_root(name, root=root)
@@ -753,6 +938,8 @@ def describe(out=print):
             source = ("generated at install" if spec["source"] is None
                       else "system/" + spec["source"] + (" (filled at install)" if spec.get("template") else ""))
             out(f"  {dest}  {spec['mode']:04o}  root:root  {spec['why']}  [{source}]")
+        if owner == "link":
+            out("  firewall: ufw allow in on LAN-INTERFACE proto tcp to any port PORT comment pocketside:link")
     out("Install one part with: sudo pocketside system NAME")
     out("Take it back with: sudo pocketside system NAME --undo")
     return 0
@@ -771,6 +958,9 @@ def run(name=None, undo=False):
     cmd = name + (" --undo" if undo else "")
     if name == "internet" and not undo and not _tty():
         print(NEED_TTY)
+        return 2
+    if name == "link" and not undo and not _tty():
+        print(NEED_TTY_LINK)
         return 2
     if _euid() != 0:
         print(NEED_SUDO.format(name=cmd))

@@ -14,6 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * This one replaces the connection tests' copy: it adds the app labels and the pictures of the alerts tests.
  */
 public class PackageManager {
+    public static final int PERMISSION_GRANTED = 0;
+    public static final int PERMISSION_DENIED = -1;
     public static final int COMPONENT_ENABLED_STATE_DEFAULT = 0;
     public static final int COMPONENT_ENABLED_STATE_ENABLED = 1;
     public static final int COMPONENT_ENABLED_STATE_DISABLED = 2;

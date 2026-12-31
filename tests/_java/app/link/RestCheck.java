@@ -87,7 +87,7 @@ public final class RestCheck {
         try (ServerSocket s = new ServerSocket(0)) { return s.getLocalPort(); }
     }
 
-    static final String talkFirst = "{\"v\":1,\"proto\":1,\"version\":\"0.1.0\",\"who\":\"computer\",\"stream\":\"control\"}";
+    static final String talkFirst = "{\"v\":1,\"proto\":1,\"version\":\"0.1.1\",\"who\":\"computer\",\"stream\":\"control\"}";
     static final String talkPing = "{\"do\":\"ping\",\"id\":\"0123456789abcdef\"}";
 
     /** A wire for the outbox's answer: nothing acknowledges; a redial is counted; a line heard is counted. */

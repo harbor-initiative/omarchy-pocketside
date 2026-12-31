@@ -95,17 +95,50 @@ public class Setup extends BroadcastReceiver {
     }
 
     /** Asks Android to bind the notification listener, which carries the alerts, unless it is bound already. */
-    private static void bind(Context c) {
+    static void bind(Context c) {
         if (Listener.bound() == null) NotificationListenerService.requestRebind(new ComponentName(c, Listener.class));
     }
 
-    /** The computer is reached over the private network only: Tailscale's addresses, 100.64.0.0/10. */
+    /** The computer is reached over the private network only: Tailscale's 100.64.0.0/10 or the LAN's
+     *  RFC1918 ranges (10/8, 172.16/12, 192.168/16). */
     static boolean privateAddress(String host) {
-        if (host == null || !host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) return false;
-        String[] p = host.split("\\.");
-        for (String part : p) if (Integer.parseInt(part) > 255) return false;
-        int second = Integer.parseInt(p[1]);
-        return p[0].equals("100") && second >= 64 && second <= 127;
+        int[] o = octets(host);
+        return o != null && (tailnet(o) || lan(o));
+    }
+
+    /** Whether the address is an RFC1918 LAN address, whose Android 17 dial needs ACCESS_LOCAL_NETWORK. */
+    static boolean lanAddress(String host) {
+        int[] o = octets(host);
+        return o != null && lan(o);
+    }
+
+    private static boolean tailnet(int[] o) {
+        return o[0] == 100 && o[1] >= 64 && o[1] <= 127;
+    }
+
+    private static boolean lan(int[] o) {
+        return o[0] == 10
+                || (o[0] == 172 && o[1] >= 16 && o[1] <= 31)
+                || (o[0] == 192 && o[1] == 168);
+    }
+
+    /** Four decimal octets 0..255, with no leading zero or other text; null when malformed. */
+    private static int[] octets(String host) {
+        if (host == null) return null;
+        String[] p = host.split("\\.", -1);
+        if (p.length != 4) return null;
+        int[] out = new int[4];
+        for (int i = 0; i < 4; i++) {
+            String part = p[i];
+            if (part.isEmpty() || part.length() > 3 || (part.length() > 1 && part.charAt(0) == '0')) return null;
+            for (int j = 0; j < part.length(); j++) {
+                char c = part.charAt(j);
+                if (c < '0' || c > '9') return null;
+            }
+            out[i] = Integer.parseInt(part);
+            if (out[i] > 255) return null;
+        }
+        return out;
     }
 
     private static void end(Context c) {

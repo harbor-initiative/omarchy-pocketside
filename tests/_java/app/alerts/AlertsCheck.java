@@ -55,7 +55,7 @@ import java.nio.file.Files;
  * and other.p12, made by keytool.
  */
 public final class AlertsCheck {
-    static final String VERSION = "0.1.0";
+    static final String VERSION = "0.1.1";
     static final long BASE = 1_800_000_000_000L;          // the time of the test's notifications, in ms
     static final String CHAT = "com.example.chat", MAIL = "com.example.mail";
     static final Map<String, String> APK = Map.of(CHAT, "/example/apps/chat.apk", MAIL, "/example/apps/mail.apk");

@@ -18,7 +18,7 @@ import _stand as S  # noqa: E402
 box = S.Box()
 import fetch  # noqa: E402
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 NAME = f"pocketside-phone-{VERSION}.zip"
 GOOD = {"bridge.dex": b"dex\n" * 40, "LICENSE": b"licence text\n", "app-unsigned.apk": b"apk\n" * 30,
         "option-lock.dex": b"option\n"}

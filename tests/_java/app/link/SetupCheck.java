@@ -80,7 +80,33 @@ public final class SetupCheck {
         FakeKeyStore.install(phoneStore, Computer.PASS.toCharArray());
         FakeContext ctx = new FakeContext(LinkCheck.VERSION);
         try {
+            PairCheck.run(dir, phoneStore, phone, computerCert, other, new PairCheck.Checker() {
+                @Override public void check(String what, boolean ok, String note) { SetupCheck.check(what, ok, note); }
+            });
+            FakeKeyStore.install(phoneStore, Computer.PASS.toCharArray());
             String theirs = b64(computerCert), mine = b64(phone), away = b64(other), host = "100.64.0.5";
+
+            String[] privateOk = {"100.64.0.0", "100.127.255.255", "10.0.0.0", "10.255.255.255",
+                    "172.16.0.0", "172.31.255.255", "192.168.0.0", "192.168.255.255"};
+            boolean okAll = true;
+            for (String a : privateOk) okAll &= Setup.privateAddress(a);
+            check("Tailscale and RFC1918 LAN addresses, at the edges of their ranges, are private", okAll, "not accepted");
+            String[] privateBad = {"100.63.255.255", "100.128.0.0", "172.15.255.255", "172.32.0.0",
+                    "192.167.255.255", "192.169.0.0", "8.8.8.8", "1.1.1.1", "127.0.0.1", "0.0.0.0",
+                    "224.0.0.1", "239.255.255.255", "255.255.255.255"};
+            boolean rejectedAll = true;
+            for (String a : privateBad) rejectedAll &= !Setup.privateAddress(a);
+            check("public, loopback, unspecified, multicast and addresses beside the ranges are refused",
+                    rejectedAll, "not refused");
+            String[] malformed = {null, "", "192.168.1", "192.168.20.256", "192.168.20.1.1", "192.168.01.1",
+                    "192.168.20.1 ", " 192.168.20.1", "192.168.20.a", "+192.168.20.1"};
+            boolean malformedAll = true;
+            for (String a : malformed) malformedAll &= !Setup.privateAddress(a);
+            check("malformed addresses are refused", malformedAll, "not refused");
+            check("only RFC1918 addresses are LAN addresses that need the local-network permission",
+                    Setup.lanAddress("192.168.20.20") && Setup.lanAddress("10.1.2.3") && Setup.lanAddress("172.16.1.1")
+                            && !Setup.lanAddress("100.64.0.5") && !Setup.lanAddress("127.0.0.1")
+                            && !Setup.lanAddress("8.8.8.8"), "wrong classification");
 
             check("a computer outside the private network (100.64.0.0/10) is refused",
                     "bad_argument".equals(send(ctx, setup("192.0.2.5", 47561, theirs, false)))
@@ -112,6 +138,13 @@ public final class SetupCheck {
                     mine.equals(again) && secretAtPairing.equals(Keys.prefs(ctx).getString("secret", null))
                             && "100.64.0.6".equals(Keys.prefs(ctx).getString("host", null))
                             && Keys.prefs(ctx).getInt("port", 0) == 47562, String.valueOf(again));
+
+            String lan = send(ctx, setup("192.168.20.20", 47563, theirs, false));
+            check("pairing again with an RFC1918 LAN address keeps the key, certificate and secret",
+                    mine.equals(lan) && secretAtPairing.equals(Keys.prefs(ctx).getString("secret", null))
+                            && "192.168.20.20".equals(Keys.prefs(ctx).getString("host", null))
+                            && Keys.prefs(ctx).getInt("port", 0) == 47563
+                            && theirs.equals(Keys.prefs(ctx).getString("cert", null)), String.valueOf(lan));
 
             // a yes (replace): the old computer is forgotten first, so no key or address of it remains
             send(ctx, setup("100.64.0.9", 47561, away, true));

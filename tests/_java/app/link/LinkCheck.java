@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * Arguments: the folder with phone.p12 (alias link), computer.p12 (computer) and other.p12 (other), made by keytool.
  */
 public final class LinkCheck {
-    static final String VERSION = "0.1.0";
+    static final String VERSION = "0.1.1";
     static int passed, failed;
     /** The phone's key store as setup left it: put back for the tests that pair again. */
     static KeyStore phoneKeys;
@@ -332,6 +332,54 @@ public final class LinkCheck {
         Link.WRITE_MAX_MS = 5_000;
         check("a write that stands longer than the limit closes the link, and the phone dials again", s10 != null,
                 "no new connection");
+
+        // Android 17 local-network permission: an RFC1918 address is not dialled without it, and the hooks hear it once
+        ctx.localNetwork = false;
+        java.util.concurrent.atomic.AtomicReference<Boolean> localState = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicInteger localCalls = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.CountDownLatch firstLocal = new java.util.concurrent.CountDownLatch(1);
+        Link.Hook local = new Link.Hook() {
+            @Override public void localNetwork(Link l, boolean allowed) {
+                localState.set(allowed);
+                localCalls.incrementAndGet();
+                firstLocal.countDown();
+            }
+        };
+        Link.hooks.add(local);
+        Keys.prefs(ctx).edit().putString("host", "192.168.20.20").putInt("port", comp.port()).commit();
+        Link.poke();
+        boolean heardDenied = firstLocal.await(3, TimeUnit.SECONDS);
+        int callsBefore = localCalls.get();
+        check("on Android 17 a LAN address is not dialled without the local-network permission",
+                heardDenied && Boolean.FALSE.equals(localState.get()) && comp.next(1500) == null,
+                localState.get() + " calls " + callsBefore);
+        Thread.sleep(1500);
+        check("the missing permission brings no tight retry and no stream of state hooks",
+                localCalls.get() == callsBefore, "calls " + localCalls.get());
+        long gen = Send.wire.generation();
+        boolean secondRefused = false;
+        try { Send.wire.open(gen).cut.close(); }
+        catch (IOException e) { secondRefused = true; }
+        check("a second connection to a LAN address is refused without the permission, and the pairing is unchanged",
+                secondRefused && Send.wire.generation() == gen
+                        && "192.168.20.20".equals(Keys.prefs(ctx).getString("host", null)),
+                "refused " + secondRefused);
+        check("the local-network permission is asked for only for RFC1918 LAN addresses",
+                !Link.localNetworkAllowed(ctx, "10.0.0.5") && !Link.localNetworkAllowed(ctx, "172.16.0.5")
+                        && !Link.localNetworkAllowed(ctx, "192.168.20.5")
+                        && Link.localNetworkAllowed(ctx, "100.64.0.5")
+                        && Link.localNetworkAllowed(ctx, "127.0.0.1"), "wrong address classification");
+        ctx.localNetwork = true;
+        check("the same LAN address is allowed once the permission is granted",
+                Link.localNetworkAllowed(ctx, "192.168.20.5"), "still blocked");
+        Keys.prefs(ctx).edit().putString("host", "127.0.0.1").putInt("port", comp.port()).commit();
+        Link.poke();
+        Computer.Session s11 = comp.next(5000);
+        for (int i = 0; i < 50 && !Boolean.TRUE.equals(localState.get()); i++) Thread.sleep(50);
+        check("with the permission granted, the link dials again and the state hooks say allowed",
+                s11 != null && Boolean.TRUE.equals(localState.get()),
+                localState.get() + " / " + (s11 != null));
+        Link.hooks.remove(local);
     }
 
     /** A random lowercase hex string of the given number of bytes. */

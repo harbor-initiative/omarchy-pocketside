@@ -12,6 +12,7 @@ import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.PowerManager;
 import android.util.Log;
 
@@ -58,6 +59,7 @@ final class Link implements Wire {
     static long SETTLE_MS = 3_000;                      // changes of the network's addresses are gathered this long
     static final int SILENT_MS = 270_000;               // the computer pings at least every 240 s
     static long WRITE_MAX_MS = 10_000;                  // a write that stands longer closes the link: the computer is not reading
+    static final String LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
     // forced awake for one try at most: this long to be answered, then this long to greet
     static final int DIAL_AWAKE_MS = 1500, TALK_AWAKE_MS = 3000;
     static final Pattern ID = Pattern.compile("[0-9a-f]{8,32}");
@@ -80,6 +82,7 @@ final class Link implements Wire {
         default void filtered(Link l, int filter) { }            // Do Not Disturb changed, on the link's thread
         default void listening(Link l, boolean on) { }           // the notification access came or went
         default void forget(Link l) { }
+        default void localNetwork(Link l, boolean allowed) { }  // Android's local-network permission allows a LAN dial, or not
         default void reset(Context c) { }                       // the app's data or the app is about to go
     }
 
@@ -113,6 +116,7 @@ final class Link implements Wire {
     private boolean fresh;                          // a new pairing (under pause): the waits start again
     private ScheduledFuture<?> settling;            // the address change being gathered (on the pipe)
     private boolean firstLineHeard;                 // the computer's first line of this connection is the one that counts
+    private final AtomicInteger local = new AtomicInteger(-1);   // Android's local-network permission: -1 unknown, 0 no, 1 yes
     private final ConnectivityManager.NetworkCallback network;
     private final BroadcastReceiver power;
 
@@ -321,6 +325,10 @@ final class Link implements Wire {
         SharedPreferences p = Keys.prefs(ctx);
         String host = p.getString("host", null), cert = p.getString("cert", null);
         if (host == null || cert == null) throw new IOException("not set up");
+        if (!localNetworkAllowed(ctx, host)) {
+            local(false);
+            throw new IOException("no local network permission");
+        }
         int port = p.getInt("port", 47561);
         Socket plain = new Socket();
         try {
@@ -390,15 +398,46 @@ final class Link implements Wire {
 
     // ---------- the connection
 
+    /** Whether a dial to this address may open a socket: RFC1918 LAN addresses need Android 17's local-network
+     *  permission, while Tailscale addresses, loopback (tests) and older Android versions do not. */
+    static boolean localNetworkAllowed(Context c, String host) {
+        if (!lanHost(host)) return true;
+        if (Build.VERSION.SDK_INT < 37) return true;
+        return c.checkSelfPermission(LOCAL_NETWORK) == 0;      // PackageManager.PERMISSION_GRANTED
+    }
+
+    private static boolean lanHost(String host) {
+        if (host == null) return false;
+        String[] p = host.split("\\.", -1);
+        if (p.length != 4) return false;
+        int[] o = new int[4];
+        for (int i = 0; i < 4; i++) {
+            if (p[i].isEmpty() || p[i].length() > 3 || (p[i].length() > 1 && p[i].charAt(0) == '0')) return false;
+            try { o[i] = Integer.parseInt(p[i]); } catch (NumberFormatException e) { return false; }
+            if (o[i] < 0 || o[i] > 255) return false;
+        }
+        return o[0] == 10 || (o[0] == 172 && o[1] >= 16 && o[1] <= 31) || (o[0] == 192 && o[1] == 168);
+    }
+
+    /** Tells the hooks once when the local-network permission allows LAN dials, or stops allowing them. */
+    private void local(boolean allowed) {
+        int now = allowed ? 1 : 0;
+        if (local.getAndSet(now) == now) return;
+        Log.i(TAG, allowed ? "local network allowed" : "no local network permission");
+        run(() -> { for (Hook h : hooks) safely(() -> h.localNetwork(this, allowed)); });
+    }
+
     private void connect() {
         int n = 0;
         while (true) {
             SharedPreferences p = Keys.prefs(ctx);
             String host = p.getString("host", null), cert = p.getString("cert", null);
             boolean ready = host != null && cert != null && Keys.has();
+            boolean allowed = !ready || localNetworkAllowed(ctx, host);
+            if (ready) local(allowed);
             long upAt = 0;                                  // when this try's connection was made; 0 when none was
-            if (ready) {
-                lastTry = System.currentTimeMillis();
+            if (ready) lastTry = System.currentTimeMillis();
+            if (ready && allowed) {
                 dialing.acquire(DIAL_AWAKE_MS);        // let go of as soon as the try has failed
                 Socket plain = new Socket();
                 socket = plain;
@@ -628,6 +667,7 @@ final class Link implements Wire {
             generation++;                                           // what was read under the old pairing is dropped from now on
         }
         synchronized (pause) { fresh = true; }
+        local.set(-1);
         wipe(ctx);
     }
 

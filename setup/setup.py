@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import ssl
@@ -48,11 +49,16 @@ COPIED = ("service", "setup", "options", "desktop", "system", "phone")
 TOOLS = common.TOOLS
 SCRCPY_TESTED = "5.0.1"
 RIGHTS = ("sensitive", "listener", "battery", "notifications")
+LAN_RIGHT = "local_network"
+LINK_ASK = "How should your phone reach this computer? Enter for Tailscale, or type lan for this local network:"
+LINK_LAN = "Using this local network (LAN) without Tailscale."
+LINK_FIREWALL = "Firewall: if UFW is on, run: sudo pocketside system link"
 OPENING = (
     "Pocketside connects this computer with your Android phone. This takes about ten minutes.\n\n"
     "You need:\n"
     "  - your phone beside you, unlocked, on the same Wi-Fi as this computer\n"
-    "  - Tailscale on both, signed in with the same account (on the phone: from the Play Store)\n\n"
+    "  - for Tailscale: Tailscale on both, signed in with the same account (on the phone: from the Play Store)\n"
+    "  - for a local network: both on the same Wi-Fi or local network\n\n"
     "It puts a command, a background service and window rules on this computer, and a helper and a\n"
     "small app on your phone. pocketside uninstall takes everything back.")
 OPEN_ASK = "Press Enter to begin, or Ctrl+C to leave:"
@@ -111,6 +117,8 @@ PHONE_LOCKED = "Your phone is locked. Unlock it, then run setup again: its app n
 HELPER_DOWN = "Pocketside's helper didn't stay running on your phone. Run setup again."
 NO_LINK = ("Pocketside started on this computer, but your phone didn't reach it. Check that both are on Tailscale with "
            "the same account, then run setup again.")
+NO_LINK_LAN = ("Pocketside started on this computer, but your phone didn't reach it. Check that both are on the same "
+               "local network and that the firewall allows this computer's port, then run setup again.")
 APP_NO_FILE = "The app file for your phone is missing from this copy of Pocketside. Run setup again."
 APP_OTHER_KEY = ("The alerts app on your phone was set up with another key. Uninstall it on the phone (Settings > Apps "
                  "> Pocketside > Uninstall), then run setup again.")
@@ -124,6 +132,17 @@ APP_BAD = "The alerts app on your phone didn't take the settings. Run setup agai
 APP_NO_ANSWER = "The alerts app on your phone didn't answer. Run setup again."
 APP_NO_LINK = ("The alerts app is set up on your phone, but it didn't reach this computer. Check that both are on "
                "Tailscale with the same account, then run setup again.")
+APP_NO_LINK_LAN = ("The alerts app is set up on your phone, but it didn't reach this computer. Check that both are on "
+                   "the same local network, then run setup again.")
+LAN_NO_ADDRESS = ("LAN is chosen, but this computer has no local network address. Connect it to Wi-Fi or a cable "
+                  "network, then run setup again.")
+LAN_TAILSCALE_SKIP = "LAN is chosen, so Tailscale is not needed."
+LAN_PAIR_FRAME = ("Pairing code: Open Pocketside on your phone and scan this code, or open the link below on your "
+                  "phone. It works once and expires in 10 minutes (Ctrl+C stops) ...")
+LAN_PAIR_TIMEOUT = ("The pairing code ran out before your phone paired. Run setup again to show a new code.")
+PAIR_TTL = 600                         # s the pairing token lives
+PAIR_WAIT = 300                        # s setup waits for the phone's certificate after showing the code
+PAIR_CONNECT_WAIT = 30                 # s setup waits for the app to connect after the pairing certificate is placed
 TAKE_OVER = ("The alerts app on your phone is set up for another computer. Type y to set it up for this computer "
              "instead, which forgets the other one. Press Enter to leave it:")
 NO_RIGHT = "This Android has no such right, so nothing is needed for it."
@@ -206,6 +225,44 @@ def tailscale_here():
     return common.tailscale_ip()
 
 
+def link_mode():
+    """The chosen transport: "lan" or the default "tailscale"."""
+    return "lan" if settings.load().get("link") == "lan" else "tailscale"
+
+
+def _saved_link():
+    """The transport choice written in settings.json, or None when it was not chosen yet."""
+    try:
+        raw = json.loads(settings.FILE.read_text())
+    except (OSError, ValueError, AttributeError):
+        return None
+    value = raw.get("link") if isinstance(raw, dict) else None
+    return value if value in ("lan", "tailscale") else None
+
+
+def choose_link(c):
+    """Ask for the transport once on a terminal; Enter keeps Tailscale. Never asks under --auto or without a terminal."""
+    if c.auto or _saved_link() is not None or not sys.stdin.isatty():
+        return link_mode()
+    answer = (c.ask(LINK_ASK) or "").strip().lower()
+    choice = "lan" if answer in ("lan", "2", "local") else "tailscale"
+    settings.update(lambda d: d.__setitem__("link", choice))
+    if choice == "lan":
+        c.say(LINK_LAN)
+    return choice
+
+
+def link_host():
+    """This computer's first address for the chosen transport; one plain sentence when there is none."""
+    link = link_mode()
+    addresses = common.link_addresses(link) or []
+    if not addresses:
+        if link == "lan":
+            raise Refused(LAN_NO_ADDRESS, "lan_no_address")
+        raise Refused(TS_OFF_HERE, "tailscale_off_here")
+    return addresses[0]
+
+
 def copied_files():
     """Every file of this copy, in the folders that run: {name: bytes}. The command itself is placed apart."""
     out = {}
@@ -240,7 +297,9 @@ def place_program(rec):
 
 def missing_programs():
     """The programs setup needs that this computer does not have, with the package each one comes from."""
-    return [(name, pkg) for name, pkg in TOOLS if pkg and not shutil.which(name)]
+    lan = link_mode() == "lan"
+    return [(name, pkg) for name, pkg in TOOLS
+            if pkg and not shutil.which(name) and not (lan and name == "tailscale")]
 
 
 def install_command(missing):
@@ -249,7 +308,11 @@ def install_command(missing):
 
 
 def computer(c):
-    c.say("Checking the programs and Tailscale. Nothing is asked.")
+    link = choose_link(c)
+    if link == "lan":
+        c.say("Checking the programs. Nothing is asked.")
+    else:
+        c.say("Checking the programs and Tailscale. Nothing is asked.")
     if not shutil.which("systemctl"):
         raise Refused(NO_SYSTEMD, "systemd")
     missing = missing_programs()
@@ -266,11 +329,16 @@ def computer(c):
     found = re.search(r"\d+\.\d+\.\d+", text) if ok else None
     if found and found.group(0) != SCRCPY_TESTED:
         c.say(SCRCPY_OTHER.format(found.group(0), SCRCPY_TESTED))
-    if not tailscale_here():
+    if link == "lan":
+        if not (common.lan_addresses() or []):
+            raise Refused(LAN_NO_ADDRESS, "lan_no_address")
+    elif not tailscale_here():
         _, status = common.out("tailscale", "status", "--json", "--peers=false", t=8)
         raise Refused(SIGN_IN if '"NeedsLogin"' in status else TS_OFF_HERE, "tailscale_off_here")
     place_program(c.rec)
     c.say("Done.")
+    if link == "lan" and not c.auto:
+        c.say(LINK_FIREWALL)
 
 
 # ---------- keys
@@ -484,6 +552,9 @@ def tailscale_installed(p):
 
 def tailscale(c):
     """Tailscale on the phone is checked, never turned on from here: the sentence says what to do."""
+    if link_mode() == "lan":
+        c.say(LAN_TAILSCALE_SKIP)
+        return
     c.say(TS_CHECKING)
     p = connect(c)
     if not tailscale_installed(p):
@@ -524,9 +595,7 @@ def bridge(c):
         phone_certificate(c, part)
     changed = send_if_changed(p, scrcpy_server(), "scrcpy-server.jar") or changed
     changed = send_if_changed(p, common.LINK / "computer.crt", "computer.crt") or changed
-    host = tailscale_here()
-    if not host:
-        raise Refused(TS_OFF_HERE, "tailscale_off_here")
+    host = link_host()
     want = f"host={host}\nport={settings.load()['port']}\nlost=60\nbuild={part.name}\n"
     have = p.sh([f"cat {sh_quote(phone.PDIR + '/config')} 2>/dev/null"])[1].strip()
     if p.bridge_running() and have == want.strip() and not changed:
@@ -550,17 +619,30 @@ def connected(c):
     if common.out("systemctl", "--user", "start", "pocketside.service", t=15)[0] is False:
         raise Refused(SERVICE_DOWN, "service")
     if not wait_for(lambda: bool(state().get("phone", {}).get("bridge")), 40):
-        raise Refused(NO_LINK, "no_link")
+        raise Refused(NO_LINK_LAN if link_mode() == "lan" else NO_LINK, "no_link")
     c.say("Done.")
 
 
+def _choices_made():
+    """Whether the switches step ran before: an older settings file without `link`, or one marked `choices`."""
+    try:
+        raw = json.loads(settings.FILE.read_text())
+    except OSError:
+        return False
+    except (ValueError, UnicodeDecodeError):
+        return True
+    if not isinstance(raw, dict):
+        return True
+    return raw.get("choices") is True or "link" not in raw
+
+
 def choices(c):
-    if (common.CONFIG / "settings.json").exists():
+    if _choices_made():
         c.say("Done. Your choices were made before.")
         return
     c.say("Eight switches. All are off now. Each one says what it means for your privacy.")
     if c.auto:
-        settings.update(lambda d: None)
+        settings.update(lambda d: d.__setitem__("choices", True))
         c.say("All are off. Change them on the panel's page What may it do?, or with: pocketside option NAME on")
         return
     names = list(settings.CORE_SAYS)
@@ -572,6 +654,7 @@ def choices(c):
     def change(d):
         for name in picked:
             d["on"][name] = True
+        d["choices"] = True
     settings.update(change)
     c.say(f"Switches on: {', '.join(sorted(picked)) or 'none'}.")
     c.say("Change any of them with: pocketside option NAME on|off")
@@ -648,7 +731,8 @@ def app_rights(c, p):
     """Each right the app needs is given. A right the phone refuses is named with its taps. The frame before the
     question has already said what each right is for."""
     codes_on = settings.load()["on"].get("codes") is True
-    for right in RIGHTS:
+    rights = RIGHTS + ((LAN_RIGHT,) if link_mode() == "lan" else ())
+    for right in rights:
         if right == "sensitive" and not codes_on:
             if p.has("sensitive"):
                 p.take("sensitive")
@@ -665,13 +749,93 @@ def app_rights(c, p):
             c.say(phone.TAPS[right])
 
 
+def _clear_pair_files():
+    for name in ("pair.json", "pair-phone.crt"):
+        with contextlib.suppress(OSError):
+            (common.LINK / name).unlink()
+
+
+def _host_id(rec):
+    """This computer's opaque host id, made once and listed in the record before it is placed."""
+    current = common.host_id()
+    path = common.LINK / "host.id"
+    if current:
+        with contextlib.suppress(OSError):
+            os.chmod(path, 0o600)
+        return current
+    host_id = secrets.token_hex(8)
+    data = host_id.encode()
+    if path.exists():
+        common.write_file(path, data.decode())
+    else:
+        rec.place_file(path, data, mode=0o600)
+    return host_id
+
+
+def _terminal_qr(uri):
+    """The pairing URI as a terminal QR code, when qrencode is installed. The URI goes on standard input only."""
+    if not shutil.which("qrencode"):
+        return ""
+    try:
+        done = subprocess.run(["qrencode", "-t", "ANSIUTF8"], input=uri + "\n", capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def exchange_lan(c, p):
+    """LAN pairing: show a one-time QR/link, wait for the phone to enroll over the running service, then pin its
+    certificate as app.crt and wait for the app to connect. The token stays in the URI and its hash in pair.json."""
+    host = link_host()
+    host_id = _host_id(c.rec)
+    _clear_pair_files()
+    replace = False
+    if (common.LINK / "app.crt").exists():
+        if (c.ask(TAKE_OVER) or "").strip().lower() not in ("y", "yes"):
+            raise Refused(APP_OTHER_COMPUTER, "other_computer")
+        replace = True
+    token = secrets.token_hex(16)
+    exp = int(time.time()) + PAIR_TTL
+    record = {"hash": hashlib.sha256(token.encode()).hexdigest(), "exp": exp, "replace": replace}
+    common.write_file(common.LINK / "pair.json", json.dumps(record) + "\n")
+    der = ssl.PEM_cert_to_DER_cert((common.LINK / "computer.crt").read_text().strip())
+    fp = hashlib.sha256(der).hexdigest()
+    port = settings.load()["port"]
+    ep = f"{host}:{port}"
+    uri = f"pocketside://pair?v=1&id={host_id}&fp={fp}&ep={ep}&token={token}&exp={exp}"
+    common.log("pairing_issued")
+    c.line(LAN_PAIR_FRAME)
+    c.line(uri)
+    qr = _terminal_qr(uri)
+    if qr:
+        c.line(qr)
+    phone = common.LINK / "pair-phone.crt"
+    if not wait_for(phone.exists, PAIR_WAIT):
+        _clear_pair_files()
+        common.log("pairing_expired")
+        raise Refused(LAN_PAIR_TIMEOUT, "pair_timeout")
+    try:
+        pem = phone.read_text().strip()
+        pinned_der = ssl.PEM_cert_to_DER_cert(pem)
+        ssl.create_default_context().load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(pinned_der))
+        cert = ssl.DER_cert_to_PEM_cert(pinned_der)
+    except (OSError, ValueError, ssl.SSLError):
+        _clear_pair_files()
+        raise Refused(APP_NO_ANSWER, "app_answer") from None
+    c.rec.place_file(common.LINK / "app.crt", cert.encode(), mode=0o600)
+    _clear_pair_files()
+    if not wait_for(lambda: bool(state().get("phone", {}).get("app")), PAIR_CONNECT_WAIT):
+        raise Refused(APP_NO_LINK_LAN, "app_no_link")
+
+
 def exchange(c, p):
     """The app learns this computer's address and certificate and says its own. Its answer decides what comes next."""
+    if link_mode() == "lan":
+        return exchange_lan(c, p)
     der = ssl.PEM_cert_to_DER_cert((common.LINK / "computer.crt").read_text().strip())
     cert = base64.b64encode(der).decode()
-    host = tailscale_here()
-    if not host:
-        raise Refused(TS_OFF_HERE, "tailscale_off_here")
+    host = link_host()
     replace = False
     while True:
         extra = " --ez replace true" if replace else ""
@@ -702,7 +866,7 @@ def exchange(c, p):
         raise Refused(APP_NO_ANSWER, "app_answer") from None
     c.rec.place_file(common.LINK / "app.crt", pem.encode(), mode=0o600)
     if not wait_for(lambda: bool(state().get("phone", {}).get("app")), 30):
-        raise Refused(APP_NO_LINK, "app_no_link")
+        raise Refused(APP_NO_LINK_LAN if link_mode() == "lan" else APP_NO_LINK, "app_no_link")
 
 
 def rights(c):
@@ -978,13 +1142,17 @@ def check_rows(c):
     st = state()
     ph = st.get("phone") or {}
     absent = missing_programs()
+    lan = link_mode() == "lan"
     rows = [
         ("Programs here", not absent, f"Install what is missing with: {install_command(absent)}."),
-        ("Tailscale here", bool(tailscale_here()), TS_OFF_HERE),
+        ("Local network here", bool(common.lan_addresses() or []), LAN_NO_ADDRESS) if lan
+        else ("Tailscale here", bool(tailscale_here()), TS_OFF_HERE),
         ("Keys", keys_ok(), "The keys are missing. Run setup again."),
         ("Phone paired", pairing.paired_serial() is not None, NO_PHONE),
         ("Pocketside running", bool(st), "Pocketside isn't running. Run: pocketside start"),
         ("Phone connected", bool(ph.get("connected")),
+         "The phone isn't connected. Turn it on, and check that it and this computer are on the same local network."
+         if lan else
          "The phone isn't connected. Turn it on, and check that it and this computer are on Tailscale with the same "
          "account."),
         ("Helper on the phone", bool(ph.get("bridge")), "The helper isn't running on the phone. Run: pocketside reconnect"),
@@ -1000,6 +1168,8 @@ def rights_ok(c):
     try:
         p = connect(c)
         need = ["listener", "battery", "notifications"] + (["sensitive"] if settings.load()["on"].get("codes") else [])
+        if link_mode() == "lan":
+            need.append(LAN_RIGHT)
         return all(p.has(right) or right in c.refused_rights for right in need)
     except Refused:
         return False

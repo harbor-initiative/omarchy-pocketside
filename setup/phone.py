@@ -37,7 +37,8 @@ PKG = "io.github.harbor_initiative.pocketside"
 LISTENER = f"{PKG}/{PKG}.Listener"
 SENSITIVE = "RECEIVE_SENSITIVE_NOTIFICATIONS"
 POST = "android.permission.POST_NOTIFICATIONS"
-RIGHTS = ("listener", "battery", "notifications", "sensitive")
+LOCAL = "android.permission.ACCESS_LOCAL_NETWORK"
+RIGHTS = ("listener", "battery", "notifications", "sensitive", "local_network")
 OUTPUT_LIMIT = 1 << 20                        # bytes of one answer from adb; more ends the call
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 SEND_MODES = ("400", "600")                     # option files are read-only; the rest is private
@@ -126,9 +127,11 @@ TAPS = {
     "battery": "On the phone: Settings > Apps > Pocketside > Battery, and choose Unrestricted.",
     "notifications": "On the phone: Settings > Apps > Pocketside > Notifications, and allow them.",
     "sensitive": "On the phone: Settings > Apps > Pocketside > Sensitive notifications, and allow them.",
+    "local_network": ("On the phone: Settings > Apps > Pocketside > Permissions > Nearby devices, and allow them."),
 }
 TAPS_TAKE = {
     "sensitive": "On the phone: Settings > Apps > Pocketside > Sensitive notifications, and turn them off.",
+    "local_network": "On the phone: Settings > Apps > Pocketside > Permissions > Nearby devices, and turn it off.",
 }
 FACTS = {"serial": "ro.serialno", "android": "ro.build.version.release", "sdk": "ro.build.version.sdk",
          "model": "ro.product.model", "maker": "ro.product.manufacturer",
@@ -1008,6 +1011,9 @@ class Phone:
             return f"{POST}: granted=true" in text
         if right == "sensitive":
             return self._appop(SENSITIVE) == "allow"
+        if right == "local_network":
+            _, text = self._must([f"dumpsys package {sh_quote(PKG)}"], timeout=30)
+            return f"{LOCAL}: granted=true" in text
         raise ValueError(f"not a right: {right}")
 
     def _appop(self, op):
@@ -1034,6 +1040,9 @@ class Phone:
             self._must([f"cmd deviceidle whitelist {sh_quote('+' + PKG)}"])
         elif right == "notifications":
             self._must([f"pm grant {sh_quote(PKG)} {sh_quote(POST)}"])
+        elif right == "local_network":
+            code, _ = self.sh([f"pm grant {sh_quote(PKG)} {sh_quote(LOCAL)}"])
+            return code == 0 and self.has(right)
         elif right == "sensitive":
             if (self.facts().get("sdk") or 0) < 35:
                 return None
@@ -1056,6 +1065,9 @@ class Phone:
             self._must([f"cmd deviceidle whitelist {sh_quote('-' + PKG)}"])
         elif right == "notifications":
             self._must([f"pm revoke {sh_quote(PKG)} {sh_quote(POST)}"])
+        elif right == "local_network":
+            self.sh([f"pm revoke {sh_quote(PKG)} {sh_quote(LOCAL)}"])
+            return not self.has(right)
         elif right == "sensitive":
             if (self.facts().get("sdk") or 0) < 35:
                 return None

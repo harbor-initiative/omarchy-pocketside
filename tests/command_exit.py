@@ -53,7 +53,7 @@ try:
                                                                      "save", "links", "keys", "dock")), r.returncode)
     r = box.cli("report")
     L.check("report prints the version and works without a service", r.returncode == 0
-            and "pocketside: 0.1.0" in r.stdout and "service: not running" in r.stdout, r.returncode)
+            and "pocketside: 0.1.1" in r.stdout and "service: not running" in r.stdout, r.returncode)
     r = box.cli("log")
     L.check("log exits 0", r.returncode == 0)
     r = cli_without_setup(box, "setup")

@@ -27,16 +27,22 @@ settings.LOCK = common.CONFIG / "settings.lock"
 
 d = settings.load()
 L.check("no file: the defaults", d["port"] == 47561 and d["size"] == "auto" and d["quality"] == "medium"
+        and d["link"] == "tailscale"
         and not any(d["on"].values()) and len(d["on"]) == 24, len(d["on"]))
+L.check("the link setting accepts tailscale and lan, and refuses anything else",
+        settings.check_set("link", "lan") == "lan" and settings.check_set("link", "tailscale") == "tailscale"
+        and settings.check_set("link", "auto") is None and settings.check_set("link", "wifi") is None)
 L.check("eight core switches and sixteen options", settings.CORE == tuple(settings.CORE) and len(settings.CORE) == 8
         and len(settings.OPTIONS) == 16)
 
 common.CONFIG.mkdir(parents=True, mode=0o700)
-settings.FILE.write_text(json.dumps({"port": 80, "size": "huge", "quality": 7, "folders": {"photos": "relative"},
+settings.FILE.write_text(json.dumps({"port": 80, "size": "huge", "quality": 7, "link": "wifi",
+                                     "folders": {"photos": "relative"},
                                      "on": {"clipboard": "yes", "dock": True}, "future": {"keep": 1}}))
 d = settings.load()
 L.check("wrong values count as the defaults",
-        d["port"] == 47561 and d["size"] == "auto" and d["quality"] == "medium" and d["folders"]["photos"] is None)
+        d["port"] == 47561 and d["size"] == "auto" and d["quality"] == "medium" and d["link"] == "tailscale"
+        and d["folders"]["photos"] is None)
 L.check("a switch is on only when it is true", d["on"]["dock"] is True and d["on"]["clipboard"] is False)
 L.check("unknown keys are kept", d["future"] == {"keep": 1})
 
@@ -44,6 +50,10 @@ settings.update(lambda x: x["on"].__setitem__("codes", True))
 d = settings.load()
 L.check("a change is written and the unknown key stays", d["on"]["codes"] and d["on"]["dock"]
         and d["future"] == {"keep": 1})
+settings.update(lambda x: x.__setitem__("link", "lan"))
+L.check("link=lan is kept and the unknown key stays",
+        settings.load()["link"] == "lan" and settings.load()["future"] == {"keep": 1})
+settings.update(lambda x: x.__setitem__("link", "tailscale"))
 mode = oct(settings.FILE.stat().st_mode & 0o777)
 L.check("settings.json is 600", mode == "0o600", mode)
 L.check("no temporary file is left", not [p for p in common.CONFIG.iterdir() if p.name.startswith(".")])
