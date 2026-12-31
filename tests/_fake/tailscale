@@ -1,0 +1,21 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Stands in for tailscale. `status --json` says this computer's addresses (FAKE_TS_IP, comma separated; FAKE_TS_OFF
+makes it stopped)."""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _record  # noqa: E402
+
+_record.record("tailscale")
+if sys.argv[1:2] == ["status"]:
+    if os.environ.get("FAKE_TS_OFF"):
+        print(json.dumps({"BackendState": "Stopped", "Self": {"TailscaleIPs": []}}))
+    else:
+        override = os.path.join(os.environ.get("FAKE_DIR", ""), "ts_ip")     # a test may move the address while it runs
+        ips = (open(override).read().strip() if os.path.exists(override)
+               else os.environ.get("FAKE_TS_IP", "127.0.0.1")).split(",")
+        print(json.dumps({"BackendState": "Running", "Self": {"TailscaleIPs": ips}}))

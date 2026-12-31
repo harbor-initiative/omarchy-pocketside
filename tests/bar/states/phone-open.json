@@ -1,0 +1,9 @@
+{
+  "name": "phone-open",
+  "base": "connected-empty",
+  "state": {
+    "screen": {
+      "state": "open"
+    }
+  }
+}

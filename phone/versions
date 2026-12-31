@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+jdk: openjdk version "21.0.13.1" 2026-11-17 LTS
+jdk-build: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+build-tools: 37.0.0
+platform: android-37.0 revision 2
+sha256-aapt2: 0f1c0e560f99db510a76ebc99ad5c3e68438f62e8e8617018a716ca4a589a699
+sha256-d8-jar: a26ee56252adcff6752c379ae255a0ad538ebec60189e078ec6855487107637d
+sha256-android-jar: bf1b4387cc7ca94fc6ef684f040d9d16fbf16248e181819f020736ea2053f177
+sha256-lambda-stubs: 54b19ebb0b9a0345fdb1b929a1bdc99fd49954e97b3624be0e79e04fa386d05f

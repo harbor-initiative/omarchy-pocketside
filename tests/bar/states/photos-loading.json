@@ -1,0 +1,11 @@
+{
+  "name": "photos-loading",
+  "base": "connected-empty",
+  "state": {
+    "photos": {
+      "state": "loading",
+      "items": [],
+      "error": null
+    }
+  }
+}

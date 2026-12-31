@@ -1,0 +1,21 @@
+{
+  "name": "reply-gone",
+  "base": "reply",
+  "knobs": {
+    "openId": "a1",
+    "replyId": "a1",
+    "steps": [
+      [
+        "type",
+        "Yes, at noon"
+      ],
+      [
+        "state",
+        "connected-empty"
+      ]
+    ],
+    "states": [
+      "connected-empty"
+    ]
+  }
+}

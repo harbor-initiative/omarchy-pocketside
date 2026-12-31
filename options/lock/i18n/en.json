@@ -1,0 +1,18 @@
+{
+  "lock.title": "%1 is locked",
+  "lock.name": "%1",
+  "lock.ask": "Type your PIN",
+  "lock.askPassword": "Type your password",
+  "lock.pause": "Pause a moment, then type your PIN",
+  "lock.help": "or unlock it on the phone",
+  "lock.restart": "The phone restarted, so it asks for your PIN.",
+  "lock.days": "The phone asks for your PIN every three days.",
+  "lock.alert": "Unlock to open this message",
+  "lock.opening": "Opening...",
+  "lock.wrong": "That PIN is not right",
+  "lock.failed": "That didn't work. Try again.",
+  "lock.wait": "Too many tries",
+  "lock.waitHelp": "The phone takes a PIN again in %1 s.",
+  "lock.phone_only": "Unlock it on the phone",
+  "lock.asleep": "The phone went to sleep. Click to go on."
+}

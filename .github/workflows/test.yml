@@ -1,0 +1,21 @@
+# Quick sealed unit tests only. These need no phone, desktop, session bus, JDK or Android SDK.
+# The full suite and the session/desktop/phone tests need the local environment (JDK, Android SDK,
+# hidden desktop); they do not run in CI. No secrets are used; the job can only read the repository.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install bubblewrap for the sealed test box
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - name: Quick sealed tests
+        run: python3 -I -B tests/run --quick

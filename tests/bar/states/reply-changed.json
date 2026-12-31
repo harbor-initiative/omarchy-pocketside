@@ -1,0 +1,25 @@
+{
+  "name": "reply-changed",
+  "base": "reply",
+  "knobs": {
+    "openId": "a1",
+    "replyId": "a1",
+    "steps": [
+      [
+        "type",
+        "Yes, at noon"
+      ],
+      [
+        "state",
+        "reply-newer"
+      ],
+      [
+        "press",
+        "Send"
+      ]
+    ],
+    "states": [
+      "reply-newer"
+    ]
+  }
+}

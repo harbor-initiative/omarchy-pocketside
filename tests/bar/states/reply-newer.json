@@ -1,0 +1,27 @@
+{
+  "name": "reply-newer",
+  "helper": true,
+  "base": "reply",
+  "state": {
+    "alerts": [
+      {
+        "id": "a1",
+        "pkg": "example.mail",
+        "app": "Mail",
+        "title": "Sam",
+        "text": "Or at one?",
+        "when": 1799999940,
+        "seen": "s9",
+        "code": false,
+        "reply": true,
+        "clear": true,
+        "open": true,
+        "status": null,
+        "sent": 0,
+        "tried": 0,
+        "refused": null,
+        "icon": ""
+      }
+    ]
+  }
+}

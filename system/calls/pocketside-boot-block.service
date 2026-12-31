@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# Blocks the paired phone in Bluetooth at boot until someone logs in and Pocketside takes over.
+[Unit]
+Description=Block the paired phone in Bluetooth until Pocketside runs
+ConditionPathExists=/etc/pocketside/phone-bt
+Wants=bluetooth.service
+After=bluetooth.service
+Before=display-manager.service greetd.service systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/pocketside/boot-block.sh
+# the login screen waits for this, so never for long
+TimeoutStartSec=20
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

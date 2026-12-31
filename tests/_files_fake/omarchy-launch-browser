@@ -1,0 +1,16 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Stands in for omarchy-launch-browser: one web address as its argument, as the real one is given. It records the
+call and opens nothing. Not checked against the real program on this computer."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _rec  # noqa: E402
+
+argv = sys.argv[1:]
+_rec.record("omarchy-launch-browser", argv)
+if len(argv) != 1 or argv[0].startswith("-"):
+    sys.stderr.write("Usage: omarchy-launch-browser URL\n")
+    sys.exit(2)

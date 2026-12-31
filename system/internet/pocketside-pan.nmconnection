@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# Pocketside: the phone's Bluetooth network. system internet fills @BT_ADDRESS@ from the phone's config.
+[connection]
+id=pocketside-pan
+uuid=6f2d5a10-3f2e-4e8a-9a11-0b7c7d000001
+type=bluetooth
+autoconnect=false
+
+[bluetooth]
+type=panu
+bdaddr=@BT_ADDRESS@
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto

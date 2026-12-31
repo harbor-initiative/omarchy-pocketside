@@ -1,0 +1,48 @@
+{
+  "name": "odd-words",
+  "base": "code",
+  "helper": true,
+  "state": {
+    "alerts": [
+      {
+        "id": "a1",
+        "pkg": "example.mail",
+        "app": "Mail",
+        "title": "Sam",
+        "text": "Are you free at noon?",
+        "when": 1799999940,
+        "seen": "s1",
+        "code": false,
+        "reply": false,
+        "clear": true,
+        "open": true,
+        "status": null,
+        "sent": 0,
+        "tried": 0,
+        "refused": null,
+        "icon": ""
+      },
+      {
+        "id": "a2",
+        "pkg": "example.mail it's $(id) \"x\"",
+        "app": "Mail",
+        "title": "Example bank",
+        "text": "Your sign-in code is 555-0100",
+        "when": 1799999880,
+        "seen": "s2",
+        "code": true,
+        "reply": false,
+        "clear": true,
+        "open": true,
+        "status": null,
+        "sent": 0,
+        "tried": 0,
+        "refused": null,
+        "icon": ""
+      }
+    ]
+  },
+  "knobs": {
+    "openId": "a2"
+  }
+}

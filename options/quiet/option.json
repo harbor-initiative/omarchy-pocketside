@@ -1,0 +1,4 @@
+{ "name": "quiet", "title": "Quiet my phone too",
+  "says": "While Do Not Disturb is on here, your phone goes quiet too. Calls won't ring.",
+  "phone": false, "app": true, "needs": [], "programs": [], "packages": [], "android": [34, 37], "root": false,
+  "bar": [], "tested": "" }

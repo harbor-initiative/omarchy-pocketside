@@ -1,0 +1,11 @@
+{
+  "name": "away-never",
+  "base": "away",
+  "state": {
+    "phone": {
+      "since": null
+    },
+    "alerts": [],
+    "unread": 0
+  }
+}

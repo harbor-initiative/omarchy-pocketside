@@ -1,0 +1,4 @@
+{ "name": "dial", "title": "Call numbers on the phone",
+  "says": "A phone number you click here can be put into your phone's dialler. Pocketside asks first, and you still press call on the phone.",
+  "phone": true, "app": false, "needs": [], "programs": ["xdg-mime"], "packages": ["xdg-utils"], "android": [34, 37],
+  "root": false, "bar": [], "tested": "" }

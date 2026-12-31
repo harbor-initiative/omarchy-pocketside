@@ -1,0 +1,40 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Stands in for hyprctl, as Hyprland 0.57 (Lua configuration) answers it: the window words it no longer knows are
+refused, the Lua calls the service makes are "ok", unless the test wrote FAKE_DIR/lua_refused (then they are
+refused). The monitors and the windows are read from FAKE_DIR/monitors.json and FAKE_DIR/clients.json when the test
+wrote them, else empty. Every call is recorded."""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _record  # noqa: E402
+
+_record.record("hyprctl")
+args = sys.argv[1:]
+if args[:1] == ["-i"]:
+    args = args[2:]
+folder = os.environ.get("FAKE_DIR", "")
+
+
+def read(name):
+    path = os.path.join(folder, name)
+    return open(path).read() if os.path.exists(path) else "[]"
+
+
+if args == ["monitors", "-j"]:
+    print(read("monitors.json"))
+elif args == ["clients", "-j"]:
+    print(read("clients.json"))
+elif len(args) == 2 and args[0] == "dispatch" and args[1].startswith("hl.dsp.window.") and not os.path.exists(
+        os.path.join(folder, "lua_refused")):
+    print("ok")
+elif len(args) == 2 and args[0] == "dispatch" and args[1].startswith("hl.dsp."):
+    print("error: 3 [string \"return hl.dsp(...)\"]:1: made up refusal")
+elif len(args) == 2 and args[0] == "dispatch" and args[1].startswith(("resizewindowpixel", "movewindowpixel")):
+    print("error: 3 [string \"return hl.dispatch(resizewindowpixel exact 41...\"]:1: ')' expected near 'exact'\n")
+    print(" → Note: dispatch in lua is a shorthand for hl.dispatch(...), your syntax might need to be updated.")
+else:
+    print("unknown request")

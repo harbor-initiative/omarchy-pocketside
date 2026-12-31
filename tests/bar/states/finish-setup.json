@@ -1,0 +1,12 @@
+{
+  "name": "finish-setup",
+  "knobs": {
+    "part": "panel"
+  },
+  "placed": {
+    "v": 1,
+    "done": false
+  },
+  "state": null,
+  "settings": null
+}

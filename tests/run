@@ -1,0 +1,119 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Runs the tests, each in tests/sealed.sh, at most two at a time, one line for each. Usage:
+  tests/run                 all tests
+  tests/run --quick         the quick ones (about a minute)
+  tests/run NAME [NAME...]  the tests with these names (without .py)
+  tests/run --no-skips      any test that cannot run here is a failure (for the check before a release)
+  tests/run --strict        also fail when a new name appears in the repository during the run (for CI, where nobody
+                            else writes there)
+A test passes when it prints PASS lines and no FAIL line and ends with 0. A test that cannot run on this machine
+prints one line `skipped: <reason>`, ends with 0 and prints no PASS line: it is shown as a skip and counted. Anything
+else is a failure, including a skip with a FAIL line, a skip that ends with another code, and a test with neither.
+Exit 1 when one of them fails."""
+import concurrent.futures
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+QUICK = {"settings_load", "command_exit", "report_planted", "core_missing", "listen_tailnet", "options_off"}
+WORKERS = int(os.environ.get("POCKETSIDE_TEST_WORKERS", "2"))
+LIMIT = 300
+# Long tests: kill at every step (many boxes), and builds of every option's dex and the app.
+SLOW = {"update_kill": 1200, "uninstall_kill": 900, "build_build": 1200, "build_refusals": 1500,
+        "build_sign": 900, "build_dismiss": 900, "app_manifest": 900, "app_link": 900}
+
+
+def one(name, no_skips):
+    """(the line to print, "ok" | "skip" | "fail")."""
+    start = time.monotonic()
+    try:
+        p = subprocess.Popen([str(HERE / "sealed.sh"), sys.executable, "-I", str(HERE / f"{name}.py")],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             errors="replace")
+        out, code = "".join(p.communicate(timeout=SLOW.get(name, LIMIT))), p.returncode
+    except subprocess.TimeoutExpired:
+        p.terminate()                   # not kill: sealed.sh removes its temporary folder first
+        try:
+            out = "".join(p.communicate(timeout=10))
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out = "".join(p.communicate())
+        out, code = out + "\ntimed out", 1
+    lines = out.splitlines()
+    checks = len(re.findall(r"^PASS", out, re.M))
+    fails = [x for x in lines if x.startswith("FAIL")]
+    skips = [x[len("skipped:"):].strip() for x in lines if x.startswith("skipped:")]
+    secs = time.monotonic() - start
+    if code == 0 and not fails and checks and not skips:
+        return f"ok    {name:<24} {checks:>3} checks  {secs:5.1f} s", "ok"
+    if code == 0 and not fails and not checks and len(skips) == 1:
+        if no_skips:
+            return f"FAIL  {name:<24} skipped, and skips are not allowed here: {skips[0][:120]}", "fail"
+        return f"skip  {name:<24} {skips[0][:150]}", "skip"
+    if fails:
+        why = fails[0]
+    elif skips:
+        why = f"skipped and then ended with {code}: {skips[0]}" if code else f"skipped with other output: {skips[0]}"
+    else:
+        why = (lines or ["no output"])[-1] if code else "no PASS line and no skipped: line"
+    return f"FAIL  {name:<24} {why[:150]}", "fail"
+
+
+def repo_names(top):
+    """Every name below `top` as a path from it, folders with a / at the end. A __pycache__ folder and what is in it
+    are left out: Python writes those while a test imports code."""
+    found = set()
+    for dirpath, dirnames, filenames in os.walk(top):
+        dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+        rel = os.path.relpath(dirpath, top)
+        for name in dirnames:
+            found.add(os.path.normpath(os.path.join(rel, name)) + "/")
+        for name in filenames:
+            found.add(os.path.normpath(os.path.join(rel, name)))
+    return found
+
+
+def main(args):
+    names = sorted(p.stem for p in HERE.glob("*_*.py") if not p.name.startswith("_"))
+    if "--quick" in args:
+        names = [n for n in names if n in QUICK]
+    no_skips = "--no-skips" in args
+    strict = "--strict" in args
+    chosen = [a for a in args if not a.startswith("--")]
+    if chosen:
+        names = [n for n in names if n in chosen] or chosen
+    if not names:
+        print("No tests.")
+        return 1
+    counts = {"ok": 0, "skip": 0, "fail": 0}
+    before = repo_names(REPO)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        for line, status in pool.map(lambda n: one(n, no_skips), names):
+            print(line, flush=True)
+            counts[status] += 1
+    new = sorted(repo_names(REPO) - before)
+    if new:
+        # the sealed box mounts the repository read-only, so a new name is a change made by someone else during the
+        # run, or by a runner that writes there; two tests at once can not be told apart. Only --strict fails on it.
+        text = f"{', '.join(new[:8])}{' ...' if len(new) > 8 else ''}"
+        if strict:
+            print(f"FAIL  new in the repository during this run, which --strict does not allow: {text}", flush=True)
+            counts["fail"] += 1
+        else:
+            print(f"note  new in the repository during this run: {text}", flush=True)
+    if counts["fail"]:
+        print("some failed")
+        return 1
+    print(f"all passed, {counts['skip']} skipped" if counts["skip"] else "all passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,4 @@
+{ "name": "calls", "title": "Calls on the phone",
+  "says": "Shows who is calling on your phone and lets you decline or hang up from here. Answering and call sound stay on the phone.",
+  "phone": false, "app": false, "needs": [], "programs": ["bluetoothctl", "busctl"], "packages": ["bluez-utils", "systemd"], "root": true,
+  "bar": ["Card", "Glyph"], "tested": "" }

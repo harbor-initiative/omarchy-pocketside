@@ -1,0 +1,114 @@
+{
+  "name": "phone-old",
+  "knobs": {
+    "part": "panel"
+  },
+  "placed": {
+    "v": 1,
+    "done": true
+  },
+  "state": {
+    "v": 1,
+    "time": 1800000000,
+    "version": "0.1.0",
+    "proto": 1,
+    "phone": {
+      "name": "Example phone",
+      "model": "Sample",
+      "connected": true,
+      "app": true,
+      "bridge": true,
+      "since": 1799996400,
+      "reason": null,
+      "battery": 80,
+      "charging": false,
+      "locked": false
+    },
+    "screen": {
+      "state": "closed",
+      "error": null,
+      "ratio": null,
+      "corner": null
+    },
+    "sound": true,
+    "alerts": [
+      {
+        "id": "a1",
+        "pkg": "example.mail",
+        "app": "Mail",
+        "title": "Sam",
+        "text": "Are you free at noon?",
+        "when": 1799999940,
+        "seen": "s1",
+        "code": false,
+        "reply": false,
+        "clear": true,
+        "open": true,
+        "status": null,
+        "sent": 0,
+        "tried": 0,
+        "refused": null,
+        "icon": ""
+      }
+    ],
+    "unread": 1,
+    "paused_until": null,
+    "silenced": [],
+    "show": null,
+    "replied": {},
+    "run": "",
+    "locked": false,
+    "photos": {
+      "state": "idle",
+      "items": [],
+      "error": null
+    },
+    "transfer": null,
+    "ask": [],
+    "needs": {
+      "code": "phone_old",
+      "action": "update",
+      "label": "Update",
+      "text": "Your phone's copy of Pocketside needs an update. Run pocketside update."
+    },
+    "on": {
+      "clipboard": true,
+      "codes": true,
+      "replies": true,
+      "photos": true,
+      "save": true,
+      "links": true,
+      "keys": true,
+      "dock": true
+    },
+    "ready": [
+      "screen",
+      "sound",
+      "alerts",
+      "pause",
+      "send",
+      "page",
+      "clipboard",
+      "photos",
+      "replies"
+    ],
+    "broken": [],
+    "impossible": []
+  },
+  "settings": {
+    "v": 1,
+    "size": "auto",
+    "quality": "medium",
+    "folders": [],
+    "on": {
+      "clipboard": true,
+      "codes": true,
+      "replies": true,
+      "photos": true,
+      "save": true,
+      "links": true,
+      "keys": true,
+      "dock": true
+    }
+  }
+}

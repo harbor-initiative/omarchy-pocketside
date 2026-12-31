@@ -1,0 +1,4 @@
+{ "name": "lock", "title": "Unlock from here",
+  "says": "Type your phone's PIN on this computer to unlock it. The PIN goes to your phone for that one try and is not kept.",
+  "phone": true, "app": false, "needs": [], "programs": [], "packages": [], "android": [36, 37], "root": false,
+  "bar": ["Window"], "tested": "" }

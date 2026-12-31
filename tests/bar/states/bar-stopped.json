@@ -1,0 +1,8 @@
+{
+  "name": "bar-stopped",
+  "base": "not-running",
+  "knobs": {
+    "part": "bar",
+    "startLimit": 0
+  }
+}

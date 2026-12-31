@@ -1,0 +1,14 @@
+{
+  "calls.short": "Call",
+  "calls.hidden": "Call",
+  "calls.unknown": "Unknown caller",
+  "calls.pickUp": "Pick up on your phone.",
+  "calls.answerPhone": "Answer on phone",
+  "calls.decline": "Decline",
+  "calls.hangup": "Hang up",
+  "calls.incoming": "Incoming call",
+  "calls.ongoing": "Call on your phone",
+  "calls.open": "Open",
+  "calls.second": "Second call",
+  "calls.onCall": "On a call"
+}

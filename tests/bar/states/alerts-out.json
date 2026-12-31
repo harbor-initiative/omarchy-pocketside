@@ -1,0 +1,6 @@
+{
+  "name": "alerts-out",
+  "base": "connected-empty",
+  "knobs": { "part": "panel" },
+  "state": { "alerts_out": true }
+}

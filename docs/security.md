@@ -1,0 +1,329 @@
+# Security
+
+This is a short threat model and a statement of what Pocketside keeps out and what it does not. It describes the
+design as released; the limits page lists what is untested. All sixteen options are implemented; the paragraphs
+below give the security answer of each one.
+
+## Trust model in one paragraph
+
+Pocketside connects one computer and one phone over your Tailscale tailnet. The phone dials the computer; the
+computer listens only on its own tailnet address. Both sides pin each other's self-signed certificate. On the
+phone, the helper runs with Android's developer (adb shell) rights: **shell access on the phone is full trust of
+the phone side.** On the computer, **any program running as your user is equivalent to you**: it can run every
+`pocketside` command and read the runtime state, keys and settings. That is accepted, not hidden; what it means
+for each option is below. A locked computer hides alert titles/text, suppresses service pop-ups, and gates the
+bar: no panel or menu opens and tiles/rows do nothing except closing the phone's window; option windows are
+hidden and commands that would open or show something are refused. The `ring` command (`pocketside ring on|off`)
+still works while locked, but its bar tile and menu row do not. If the plugin folder named by `placed.json` is
+deleted while the service runs, the service cuts the link to the phone, shows "The plugin folder is gone; run
+pocketside uninstall to finish." as its one need, logs one fixed line, and deletes nothing (keys, record and
+files stay; the phone cannot link again until uninstall or the folder is restored).
+
+## Network listener and link
+
+- **Address:** only this computer's own tailnet address (`tailscale ip -4`, which must lie in
+  `100.64.0.0/10`; no setting changes that). If Tailscale is off or the address is not on the tailnet, the
+  service does not listen. Another tailnet address after a restart is written to the phone by setup's link
+  step.
+- **Encryption:** TLS 1.3, both sides with a pinned certificate made on the device; the phone dials in. A wrong
+  certificate is refused and gives a warning at most once an hour. There is no unauthenticated command channel.
+- **Limits:** unproven connections are limited (8 per address, 32 in all); a line is at most 64 KB; data streams
+  need a one-time ticket that expires after 15 s; fields are checked and a bridge refuses unknown fields. The
+  default port is 47561 (`settings.json`; edit by hand then run `pocketside setup`).
+- **Tailnet ACLs and firewall:** Pocketside adds no rule for its link. Omarchy's firewall stays on; only the
+  optional `internet` option adds per-interface DHCP/DNS rules for its own NetworkManager connections (never a
+  global port, never 47561, never Tailscale's interface). Limit who can reach port 47561 in your Tailscale ACLs
+  if your tailnet has other devices.
+
+## Pairing and keys
+
+- Pairing uses the six-digit code shown on the phone's *Pair device with pairing code* page, over the local
+  network. Setup shows the address, serial and model or name that the phone announces over the local network,
+  as `The network lists a phone at ADDRESS: serial SERIAL, model MODEL.` (or without the model), and asks you to
+  check it is your phone before you type the code. The six-digit code from the phone's screen is the
+  out-of-band check (`adb` pairing is SPAKE2); the announced identity is not cryptographically verified. These
+  mDNS announcements are unauthenticated: a device on the same LAN can announce the same services. Checking the
+  shown address/serial/model against your phone and comparing the six-digit code on a trusted network are the
+  mitigations. Setup hands the code to `adb pair` on standard input and reads the serial from the phone it
+  connected to, comparing it with the announced serial; later connections go only to that serial, which is
+  announced on the local network and checked against the phone's answer but is not a pinned identity. Pair only
+  on a network you trust: a paired computer has full control of the phone while Wireless debugging is on.
+- Pocketside uses its own adb server on port 5041, its own HOME/key folder (`~/.config/pocketside/adb/`) and never
+  starts, stops or uses your own adb server on 5037. It stops its own server at the end of each step and on
+  uninstall.
+- Setup creates the computer TLS key, signing key and adb key at mode 600 under `~/.config/pocketside/` and sets
+  an existing link key and adb key to 600 when it uses them; the signing tool refuses a signing key readable by
+  others. The service loads the link key without re-checking its mode, so keep it 600 yourself if you copy or
+  restore it. The app's key is in Android Keystore and not exportable. The phone makes the helper's key; its
+  certificate is pinned here. The computer pins the phone certificates exactly.
+- `forget` on the phone wipes the app's key, address, queue and alert numbers. Uninstall takes this computer off
+  the phone's list of paired devices only when exactly one entry matches; otherwise it names the entry to remove
+  by hand. Uninstall deletes this computer's adb key only after the phone has forgotten it.
+
+## Helper with adb shell rights
+
+The helper runs from `/data/local/tmp/pocketside/` (mode 700) as Android's shell user. It can do what adb shell
+can: read notifications only through the app's listener, transfer files, start scrcpy's server, use hidden
+interfaces for clipboard/lock/camera/options. Anything that obtains shell on the phone can read the helper key
+and use the helper. The app's exported `Setup` receiver accepts only developer tools (`DUMP` permission) and
+checks this computer's pinned certificate/private address; another computer's certificate is refused.
+
+## Alerts and login codes
+
+- **Codes off by default.** Switching `codes` on/off runs `pocketside setup rights --auto` in the background over
+  Pocketside's own adb server. On Android 15+ it grants or revokes the app's `RECEIVE_SENSITIVE_NOTIFICATIONS`
+  right (taking the notification listener off and giving it again around the change); with `codes` off the app
+  cannot read code text. On Android 14 and lower that right does not exist: the phone app still sends
+  notification titles and texts to your own computer over the pinned TLS link before any filter, and the service
+  drops the title and text of an alert that looks like a login code as soon as it arrives; the state has only
+  `code: true`, and the alert reads "A login code. Look at your phone." The detector is heuristic: it misses
+  about 8% of codes and wrongly takes about 2% of other numbers (see [limits.md](limits.md)).
+- **With `codes` on**, the code is shown only in the alert's pop-up. The state stores "A login code from APP",
+  never the code. `Copy code` puts it on the clipboard for 60 s with the password hint; it ends after 60 s, when
+  something else is copied, or when the service stops. Password-manager marks are respected; a clipboard manager
+  that ignores the hint may keep the code.
+- **While this computer is unlocked**, `state.json` (mode 600) holds alert titles and texts for the alerts list.
+  Any same-user program can read it. While locked, no title, text, file or photo name is in the state, the bar
+  tooltip or any window, and actions that open or show something are refused.
+- **Alert `k`:** each alert carries a salted HMAC identifier so the computer remembers what was told by `k`
+  alone; the secret is 16 random bytes made by the app at pairing and wiped by `forget`. An older pairing number
+  is dropped.
+
+## Clipboard
+
+Off by default. When on, text copied on either device goes to the other while both are connected and unlocked, in
+either direction; any program running as your user can read the clipboard, and any program on the phone with the
+clipboard can read it there. Text marked sensitive by a password manager never crosses, in either direction.
+Text copied while disconnected is not queued and is not sent when the connection returns; text longer than the
+100 KB limit is refused with a sentence. On the computer the clipboard is read/written with `wl-paste`/`wl-copy`
+and copying our own text back is suppressed.
+
+## Replies
+
+Off by default. With `replies` on, you can answer a chat alert from the computer; the reply is sent as you, without
+a second confirmation, and any program of the same user can send such an answer. Replies are only for alerts that
+allow one, and the alert is checked again before sending.
+
+## App installs and local pages (option `kit`)
+
+Off by default.
+
+- **App installs:** every `.apk` sent from here gets a card before every install showing the app's own label,
+  package, version, signer fingerprint and whether it is new, the same signer as the installed app, or not. A
+  test-only build is titled "Install the test build ..." and `-t` is given only after that card. A same-user
+  program can send an `.apk` (`pocketside send`), but the card still stands; a phone that is locked installs
+  nothing. Installed apps stay after uninstall; the card is the gate, not the file name.
+- **Local web pages ("doors"):** a port is opened only by your press ("Add a port" or "send this page") and no
+  new port opens by itself. The Testing page states: "While a door is open, every web page open in the phone's
+  browser can reach that port." A listener owned by root can be opened by a press on a page in front (the owner
+  of a root listener is not you). A same-user program can send `door PORT` without a press, and a same-user
+  program can send an `.apk` (still after the card). Doors: at most 3, 16 live connections, 32 waiting, 32 KB
+  buffers. Locking this computer cancels a pending press, opens no new door, and closes an open door after 10
+  minutes with no byte (otherwise 30 minutes idle, 8 hours at most); a link lost longer than 75 s closes a door
+  and it is not reopened without a new press.
+- **Logs and look:** app logs may hold private text; the look (dark mode, text size) is restored after a timeout
+  or by uninstall.
+
+## PIN card (option `lock`)
+
+Off by default; Android 16 or newer. The lock card is hidden and its command refused while this computer is
+locked. The PIN is typed on this computer for one try and is not kept. It goes to the phone over the link, keys
+are injected only when Android's own secure PIN page is in front. The option's
+`LockDevice.java` is the only place allowed to call `dismissKeyguard`; it does so behind one function that itself
+checks `locked && secure` and only on a secure phone, where the call shows the PIN page instead of dismissing it.
+It is never used on a swipe-only lock. A swipe-only phone counts as unlocked (a swipe page protects nothing on the
+phone); a pattern lock, a call, a locked SIM or no tries left asks you to unlock on the phone. Android's own
+waiting time and lockout apply; Pocketside does not keep the PIN or a "kept" session.
+
+**Limit:** one `bytearray` is wiped, core dumps and ptrace are off, and the parsed message's `secret` is removed
+and the array wiped, but the text the card holds in QML, the socket line and the JSON strings on both sides
+cannot all be wiped from memory. The PIN is in no log, state file, event line or file under the home folder.
+
+## App windows (option `apps`)
+
+Off by default; Android 16 or newer. A click on an alert or its Open button opens that alert's app in a window on
+a second screen of the phone. Android does not guard such a window, so directly before it starts the core asks
+the `apps` option's own check; a missing part, a fault, a timeout or any answer but a clear yes starts nothing.
+The computer must be unlocked and the phone either unlocked or unlocked through the `lock` card. Screens that
+forbid screenshots (banking apps, codes) stay black. A swipe-only phone counts as unlocked: whoever picks up such
+a phone, or sits at this computer while it is unlocked, sees the alert's app. A same-user program can send
+`app open` while the computer is unlocked.
+
+## Camera
+
+Off by default. The camera starts only on your press of the tile or a `camera on` command — so any program of your
+user can start it (`camera on`), accepted under the same-user rule. Both sides show a notice (this computer's
+sign and the phone's "Your computer is using the camera" with Stop) and the notices cannot be switched off as a
+feature; the camera stays off unless both are confirmed. The phone and computer must be on the same local Wi-Fi
+(not the phone's hotspot), and decoding needs hardware H.264 (VA-API). There is no "nearness" stop, so it goes on
+while the phone is carried away until you stop it. It ends if nothing uses the picture for 2 minutes, after 2
+hours, or if the phone is too warm, its battery is too low, another app takes the camera, or policy refuses it. The bar's camera tile and rows are gated
+while the computer is locked. Decoding runs in a bubblewrap box with no network and a read-only system; **limit:**
+the box can still talk to PipeWire, and that the program runs with exactly those binds is not checked by code (this
+was checked by hand during development). The program is compiled on your computer and never shipped as a binary.
+
+## Music, quiet, ring, dial, battery, folio
+
+- **music:** titles and players appear in this computer's media controls, and its bar `Line` under the tiles has
+  previous/play/pause/next (hidden while locked or not connected); on a shared screen titles can be seen. Any
+  program on the session bus can read the titles and press the keys, as with every MPRIS player. The player
+  disappears while locked.
+- **quiet:** Do Not Disturb here sets a lease on the phone (max 30 min, renewed every 600 s; lock, sleep or a
+  normal service stop cuts it to 120 s), so the phone rings again if the computer goes away. The phone's own Do
+  Not Disturb is never touched. Calls are not changed by this option: a call card shows through Do Not Disturb,
+  while the phone may be quiet if you chose this option (see [limits.md](limits.md)).
+- **ring:** rings at alarm volume for 30 s and restores the previous volume; works while the phone is locked, and
+  the `pocketside ring on|off` command works while this computer is locked, but the bar tile and menu row are
+  gated while locked; shows nothing private.
+- **dial:** a `tel:` link asks first ("Call NUMBER on your phone?"); the number goes to the dialler, never places
+  a call; the number is never logged. Only sets the default handler if none existed; another default stays.
+- **battery:** battery notices and "you left your phone" keep network names on the phone using HMAC marks; no
+  Wi-Fi name crosses the link or is stored. The local network name is kept in memory only and appears only in the
+  unlock-only notice.
+- **folio:** sends only the files you choose from its menu; no folder.
+
+## Root system files (`calls` and `internet`)
+
+Neither option is on by default, and neither installs anything root by itself. Each has a closed list of fixed
+system files placed only by `sudo pocketside system NAME` (with NAME `calls` or `internet`; `internet` also needs a
+terminal because it prints the beacon secret once on first install). `pocketside system` with no name only prints
+the exact files, modes, owners and why, and changes nothing. Before any copy, every source under `system/` is
+verified against `system/SHA256SUMS`; the copy goes to a root-owned fixed path with its named mode (calls:
+`/usr/local/lib/pocketside/boot-block.sh` 755, `/etc/pocketside/phone-bt` 600,
+`/etc/systemd/system/pocketside-boot-block.service` 644,
+`/etc/wireplumber/wireplumber.conf.d/zz-pocketside-calls.conf` 644; internet: three NetworkManager profiles 600,
+`/etc/NetworkManager/dispatcher.d/90-pocketside-internet` 755 and
+`/usr/local/lib/pocketside/internet-fw.sh` 755); each file is recorded as kind `root` before it is placed.
+`sudo pocketside system NAME --undo` removes exactly the recorded files and records after checking their marks,
+leaves a changed file and names it, and never touches shared folders (it also disables the boot unit and unblocks
+the phone for calls, and removes only the UFW rules whose comments name Pocketside's three fixed connections,
+never another `pocketside-*` rule or a Tailscale interface). The root NetworkManager dispatcher and firewall
+helper accept exactly those three connection IDs and ignore Tailscale interfaces. Root refuses symlinked
+state/config folders and never changes ownership or modes through a symlink (its own `placed.json` and the
+folders under the user's state folder are opened without following symlinks). Uninstall refuses and names the
+recorded files while any root item exists, and removes nothing until the files are taken out.
+
+**Residual limit:** `system/SHA256SUMS` and the source files live in the user's own plugin tree; the
+checksum is not a proof against a same-user attacker who changes both the source and the list. The check protects
+against a damaged or swapped file and makes the set closed and reversible; running `sudo pocketside system NAME`
+is the moment the person gives root, so read the printed list and use a plugin tree you trust.
+
+- **calls** needs Bluetooth hands-free (BlueZ/HFP) and PipeWire Telephony. It shows who is calling and lets you
+  decline or hang up from here; it can never answer, hear call sound, use the microphone or place a call, even if
+  another same-user program sends `call ID ...`: `answer-here`, `mute` and `unmute` are refused with on-phone
+  sentences, no `Answer`/`HoldAndAnswer`/`Activate` call exists, and `RejectSCO` is always true. Call sound is
+  refused for this phone only by a device-scoped WirePlumber rule matching `bluez_card.<address>` (never a global
+  rule, never another headset or speaker); if the rule is missing or not accepted the option is not ready
+  (`rule_missing`). Any same-user program can send `call ID decline|hangup` while unlocked and read the caller
+  name/number from the state; `decline` re-reads that the call is still ringing and `hangup` acts only when the
+  link sees it active, and link loss, lock, restart or switching off never hangs up. Caller name and number are
+  never in the state, pop-up, card or glyph while locked and never in a log, event line, file or argument (length
+  limited and cleaned). While the computer is locked, asleep, stopping or unknown, the phone is blocked by BlueZ
+  and disconnected; unlock unblocks and reconnects; the boot block covers the time before login. The user-only
+  guard socket (`RUN/guard.sock`, 600) answers only `status`/`lease` without the address; its lease is 90 s while
+  locked then a 60 s cool, and connection death releases it. A call card (and an answer to your own press) shows
+  through Do Not Disturb under the shell's action name `omarchy-action`; the `quiet` option's lease is not changed
+  by calls. One phone; chat-app calls need the app; a call not shown by the link or the app is unknown; switching
+  `calls` off leaves the phone blocked until on or `sudo pocketside system calls --undo`. Not tested on another
+  Bluetooth chip or phone; the WirePlumber path/version acceptance was not verified on the installed system.
+  The option's own check is that the rule file matches this phone's card and holds the rejection; it cannot
+  prove WirePlumber loaded it.
+- **internet** needs Tailscale on both, NetworkManager and UFW (if UFW cannot scope by interface the own-network
+  route stays off with a sentence) and its root system files. On activation only DHCP (67/68 UDP) and DNS (53
+  UDP/TCP) are allowed on that connection's interface, with comment `pocketside:<connection>`; removed on down and
+  `--undo`; never a global port, never 47561, never Tailscale's interface; the helper itself adds no forwarding
+  rules. NetworkManager's `shared` mode for the beacon profile does enable IPv4 forwarding/NAT on that beacon
+  interface, as its name says; it is used only while the beacon is armed and is taken down by the same undo.
+  setup's own adb server on port 5041, exact serial and `ro.serialno` verified, `kill-server` in every ending and
+  never 5037; no code path uses 5037 or leaves a server, and the child program has no adb at all. The helper key
+  is 32 random bytes (64 hex) per arm, pushed only after the exact serial check over standard input, 600 on both
+  sides, overwritten on the next arm, never in an argument, log, bar state or pop-up; `STATE/internet.json` (600)
+  is the allowed option memory. The phone helper's challenge uses the exact double SHA-256 proof (nonce 32 hex,
+  proof 64 hex; no HMAC and no `svc.sh` hash); wrong proofs and unknown commands are refused with fixed words. The
+  listener runs only on the phone's Bluetooth PAN address, port 47555, one connection at a time with a 6 s read,
+  fixed commands `status|on|off`, fixed-word log capped at 100 KB, and starts/stops the hotspot by the generic
+  Android command first (the fixed transaction only on SDK 37), leaving a person's own hotspot alone and idling
+  off after 150 s unseen or 180 s used. The hotspot SSID/key are read from the phone when Android exposes them or
+  asked once in a terminal, passed through a 600 temp file that root `system internet` reads and deletes, and live
+  only in the root NetworkManager profiles; never in `internet.json`, state, pop-ups, logs or notifications. The
+  beacon SSID/key are generated once at system install, printed once in the terminal and joined on the phone by
+  hand; a phone that has never shared a network cannot be armed automatically. No network name, SSID or address is
+  logged or in state; Bluetooth-only internet is a slow last try sharing the call link's lease with a 90 s locked
+  limit; month byte counts come from the hotspot interface only; no IPv6 promise. Any same-user program can send
+  `internet phone|wifi|cancel` (it cannot open a port or make a profile); Tailscale is required and the option
+  opens no listener of its own. Not tested on a clean account, another computer, another phone, or the installed
+  NetworkManager/UFW versions.
+
+## "What needs me?" (option `judge`)
+
+Off by default; Android 14 to 17 (`android: [34, 37]`). The model (2.8 GB) and nine programs are fetched by you,
+not by Pocketside, and pinned by name, size and SHA-256 with a kind in `phone/model.json` (12 entries: 1 weight, 9
+programs, 2 licence source files `LICENSE` and `Apache-2.0.txt`). The local folder must hold all 12 files (the old
+10-payload + `NOTICE.txt` layout fails naming the missing licences); `pocketside model get` checks only and
+downloads nothing; `pocketside model put` checks every local file before pushing, builds `NOTICE.txt` from the two
+licence files, checks each copy by SHA-256 on the phone, and writes `model.sums` last (11 lines: 10 payload +
+`NOTICE.txt`); `model remove` takes only the closed list and leaves unknown/licence files named. The server runs
+only on `127.0.0.1` on a random port with a short-lived per-run key file (600, deleted after its health check),
+is owned by uid 2000, receives one POST, and is killed with its watcher and waited for afterwards; nothing is
+downloaded by the service. Before starting it reads the phone's call state, heat (39 °C refuses, 43 °C stops),
+battery (under 20% and not charging refuses), saver, memory (below model + 512 MB refuses; unreadable memory is
+not refused: the phone logs fixed word `memory unknown`, the answer carries optional `memory: "unknown"`, and the
+service logs `judge look unknown`), and online/fast cores for 4 threads. Alert text goes to the model to mark
+alerts; the model never answers, deletes, opens, calls or changes an alert, and marks are guesses that can miss.
+A prompt-injection filter removes sentences that speak to the sorter before the model reads, and marks never
+cause an action. Marks are salted hashes of package, title and text held in the option's memory only, carried to
+the bar as optional `mark: true` on alert rows while unlocked, never in the judge state, and cleared on clear,
+lock, restart or option off. Any same-user program can press `judge` and read the marks from the state while
+unlocked. The model is Apache-2.0, llama.cpp is MIT; the NOTICE is generated by `model put`.
+
+## Quick add and photo search (options `add` and `search`)
+
+- **add** (Android 16+): the closed command list can make a reminder, timer, alarm, event or note in the phone's stock
+  Clock, Reminder, Calendar and Notes and undo a timer/alarm/reminder made this session; it cannot delete arbitrary
+  items, open, call or pay, and events/notes have no handle and no undo. Hidden app-function calls use fixed
+  methods and ids; one program runs at a time, is killed after 7 s, output capped at 64 KB, and the wake lock is
+  held only for one run (≤8 s). The typed line/order is in memory only while shown or on its way, never in state,
+  log, event line, file name, program argument or error; the helper sends only fixed words. Any same-user program
+  can make the closed list of items and undo a timer/alarm/reminder made this session.
+- **search** (Android 16+, the phone's Gallery app only): the word goes only to the phone's Gallery; it is in memory only
+  and never in state, log, preview name, argument or error, and the Gallery's error text is dropped. Any same-user
+  program can send `search` with a word and `photo get/fetch` of a listed picture while unlocked. The Gallery's
+  answer is hostile data and is walked with limits (depth 8, 5,000 values, link 80, whole ids once, ≤60 numbers,
+  pictures only, total 0-1,000, preview ≤200 KB); one search at a time; a locked phone is checked before the
+  program, after it and before the first preview line and returns `locked` with no picture; previews live under
+  `RUN/search` and are dropped with the list (10 minutes, lock, phone loss, stop); no timer at rest.
+
+## What is kept out, and what is not
+
+**Kept out:**
+
+- Other devices on the network or tailnet: the listener is on the tailnet address only, requires pinned
+  certificates, and ignores connections that do not prove themselves.
+- Other apps on the phone: they cannot use the notification listener (only Android binds it), cannot call the
+  app's non-exported parts, and the `Setup` receiver is restricted to developer tools and this computer's pinned
+  certificate; the app's door provider is exported with `DUMP` and accepts only uid 2000 (shell). Sharing from
+  the phone only holds/saves with a click unless the relevant switch is on.
+- People at a locked computer or locked phone: no alert title/text/name is shown or in the state while locked;
+  service pop-ups are suppressed; opening or showing refuses; the bar opens no panel or menu and its tiles/rows do
+  nothing except closing the phone window; camera has notices; the lock card asks Android's secure screen; a
+  locked computer hides option windows.
+- Network peers without the pinned certificates, and a wrong-certificate device.
+
+**Not kept out:**
+
+- **Any program of the same user on this computer.** It can run every `pocketside` command and read the state,
+  keys and settings. With `replies`, `lock`, `kit`, `camera`, `add`, `search`, `judge`, `calls` or `internet` on,
+  it can use those too: send replies, try a PIN, install an APK (after the card), send `door PORT` without a
+  press, start the camera (with the notices), create/undo only the closed list of quick-add items, search photos
+  and fetch listed photos, read marks, decline/hang up calls and read caller names, switch the network.
+- **Shell on the phone**, or a rooted/modified phone: full control of the phone side.
+- **Physical access** to an unlocked computer or phone; **Android, vendor firmware, Tailscale or scrcpy bugs**;
+  **other apps on the phone** reading what they can normally see; **third-party notification content**; a user who
+  runs their own shell on the phone.
+
+## Reporting a vulnerability
+
+Use GitHub's private vulnerability reporting on `harbor-initiative/omarchy-pocketside` (the Security tab). No
+personal address is published. Only the latest release gets fixes; the first release is experimental and tested on
+one phone and one computer. No response time or bounty is promised. Please give us a reasonable time to fix and
+release before public disclosure. See [SECURITY.md](../SECURITY.md) for scope.

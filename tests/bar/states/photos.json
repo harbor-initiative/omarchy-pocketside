@@ -1,0 +1,60 @@
+{
+  "name": "photos",
+  "base": "connected-empty",
+  "state": {
+    "photos": {
+      "state": "ready",
+      "items": [
+        {
+          "id": "p1",
+          "kind": "image",
+          "name": "Picture 1.jpg",
+          "when": 1799998999,
+          "thumb": "@RUN@/pocketside/thumbs/2.png",
+          "path": ""
+        },
+        {
+          "id": "p2",
+          "kind": "image",
+          "name": "Picture 2.jpg",
+          "when": 1799998998,
+          "thumb": "@RUN@/pocketside/thumbs/1.png",
+          "path": ""
+        },
+        {
+          "id": "p3",
+          "kind": "pdf",
+          "name": "Picture 3.pdf",
+          "when": 1799998997,
+          "thumb": "",
+          "path": ""
+        },
+        {
+          "id": "p4",
+          "kind": "image",
+          "name": "Picture 4.jpg",
+          "when": 1799998996,
+          "thumb": "@RUN@/pocketside/thumbs/1.png",
+          "path": ""
+        },
+        {
+          "id": "p5",
+          "kind": "image",
+          "name": "Picture 5.jpg",
+          "when": 1799998995,
+          "thumb": "@RUN@/pocketside/thumbs/2.png",
+          "path": ""
+        },
+        {
+          "id": "p6",
+          "kind": "image",
+          "name": "Picture 6.jpg",
+          "when": 1799998994,
+          "thumb": "",
+          "path": ""
+        }
+      ],
+      "error": null
+    }
+  }
+}

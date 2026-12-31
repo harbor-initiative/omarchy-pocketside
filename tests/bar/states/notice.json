@@ -1,0 +1,13 @@
+{
+  "name": "notice",
+  "base": "connected-empty",
+  "knobs": {
+    "command": "pk-fail",
+    "steps": [
+      [
+        "press",
+        "Open phone"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "silenced-empty",
+  "base": "connected-empty",
+  "knobs": {
+    "silencedOpen": true
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "bar-away",
+  "base": "away",
+  "knobs": {
+    "part": "bar"
+  }
+}

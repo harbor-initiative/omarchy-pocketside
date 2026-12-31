@@ -1,0 +1,17 @@
+{
+  "name": "lock",
+  "title": "Lock",
+  "says": "Show the phone's lock screen here.",
+  "phone": "",
+  "needs": [],
+  "programs": [],
+  "packages": [],
+  "android": {
+    "min": 14,
+    "max": 17
+  },
+  "root": false,
+  "tested": [
+    "example"
+  ]
+}

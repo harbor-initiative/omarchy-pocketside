@@ -1,0 +1,4 @@
+{ "name": "ring", "title": "Find my phone",
+  "says": "Makes your phone ring loudly for 30 seconds from here, also when it is on silent.",
+  "phone": false, "app": true, "needs": [], "programs": [], "packages": [], "android": [34, 37], "root": false,
+  "bar": ["Tile", "Row"], "tested": "" }

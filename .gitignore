@@ -1,0 +1,14 @@
+# nothing that is built or made while running belongs here
+__pycache__/
+*.pyc
+*.class
+*.dex
+*.apk
+*.jar
+*.zip
+*.log
+*.partial
+build/
+/out/
+.idea/
+.vscode/

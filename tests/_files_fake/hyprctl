@@ -1,0 +1,60 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Stands in for hyprctl for the page and grab tests: `-i SIG activewindow -j` prints FAKE_DIR/window.json, and
+`dispatch` takes only the key-sending form that the page part uses; any other dispatch is refused. A key goes to the
+window only when that window is the active one: otherwise the answer is an error, as for a window that is gone. When a
+Shift+End goes up, the browser's selection becomes the text of FAKE_DIR/address_bar, if that file exists. When
+FAKE_DIR/focus_moves exists, the focus moves to another window at that moment. Not checked against the real hyprctl:
+the dispatch form is only tried on a real Hyprland by tests/session_page.py."""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _rec  # noqa: E402
+
+KEY = re.compile(r'hl\.dsp\.send_key_state\(\{ mods = "([A-Z ]*)", key = "([A-Za-z]+)", state = "(down|up)", '
+                 r'window = "address:(0x[0-9a-f]+)" \}\)')
+WINDOW = os.path.join(_rec.fake_dir(), "window.json")
+
+
+def active():
+    try:
+        with open(WINDOW) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def send(line):
+    m = KEY.fullmatch(line)
+    now = active()
+    if not m or not now or m.group(4) != now.get("address"):
+        sys.stdout.write("error: no window with that address\n")
+        sys.exit(1)
+    mods, key, state = m.group(1), m.group(2), m.group(3)
+    if state == "up" and mods == "SHIFT" and key == "End":
+        text = os.path.join(_rec.fake_dir(), "address_bar")
+        if os.path.exists(text):
+            with open(text, "rb") as f:
+                _rec.store("primary", f.read(), "text/plain", False)
+        if os.path.exists(os.path.join(_rec.fake_dir(), "focus_moves")):
+            with open(WINDOW, "w") as f:
+                json.dump({"address": "0x9", "class": "org.example.other", "fullscreen": 0}, f)
+    print("ok")
+
+
+argv = sys.argv[1:]
+_rec.record("hyprctl", argv)
+if argv[:1] == ["-i"]:
+    argv = argv[2:]
+if argv == ["activewindow", "-j"]:
+    print(open(WINDOW).read() if os.path.exists(WINDOW) else "{}")
+elif argv[:1] == ["dispatch"] and len(argv) == 2:
+    send(argv[1])
+else:
+    sys.stderr.write("hyprctl: not a form the test stand-in knows\n")
+    sys.exit(1)

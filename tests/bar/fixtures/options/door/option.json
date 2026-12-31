@@ -1,0 +1,17 @@
+{
+  "name": "door",
+  "title": "Door",
+  "says": "Unlock the door.",
+  "phone": "",
+  "needs": [
+    "nfc"
+  ],
+  "programs": [],
+  "packages": [],
+  "android": {
+    "min": 14,
+    "max": 17
+  },
+  "root": false,
+  "tested": []
+}

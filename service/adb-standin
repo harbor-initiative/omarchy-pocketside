@@ -1,0 +1,12 @@
+#!/usr/bin/python3 -IS
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# Stands in for adb while scrcpy runs: it asks pocketside, which answers over the phone's own connection.
+import json, os, socket, sys
+s = socket.socket(socket.AF_UNIX); s.connect(os.environ["LINK_SOCK"]); s.sendall(json.dumps(sys.argv[1:]).encode() + b"\n")
+code = 1
+for line in s.makefile("rb"):
+    m = json.loads(line)
+    if "out" in m: sys.stdout.write(m["out"]); sys.stdout.flush()
+    if "code" in m: code = m["code"]; break
+sys.exit(code)

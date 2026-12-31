@@ -1,0 +1,4 @@
+{ "name": "music", "title": "Phone music here",
+  "says": "What the phone plays shows in this computer's media controls, and the media keys steer it. Song titles can be seen on a shared screen.",
+  "phone": false, "app": true, "needs": [], "programs": [], "packages": [], "android": [34, 37], "root": false,
+  "bar": ["Line"], "tested": "" }

@@ -1,0 +1,7 @@
+{
+  "name": "state-locked",
+  "helper": true,
+  "base": "secrets",
+  "knobs": { "part": "panel" },
+  "state": { "locked": true }
+}

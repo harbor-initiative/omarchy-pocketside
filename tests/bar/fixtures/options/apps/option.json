@@ -1,0 +1,15 @@
+{
+  "name": "apps",
+  "title": "Apps",
+  "says": "Open apps from here.",
+  "phone": "",
+  "needs": [],
+  "programs": [],
+  "packages": [],
+  "android": {
+    "min": 14,
+    "max": 17
+  },
+  "root": false,
+  "tested": []
+}

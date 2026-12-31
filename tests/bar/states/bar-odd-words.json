@@ -1,0 +1,12 @@
+{
+  "name": "bar-odd-words",
+  "base": "bar-away",
+  "state": {
+    "phone": {
+      "reason": {
+        "code": "x",
+        "text": "Try %2 again <soon> & wait"
+      }
+    }
+  }
+}

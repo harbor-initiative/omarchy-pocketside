@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# Pocketside: joins the phone's hotspot. system internet fills the hotspot name and password.
+[connection]
+id=pocketside-hotspot
+uuid=6f2d5a10-3f2e-4e8a-9a11-0b7c7d000002
+type=802-11-wireless
+autoconnect=false
+
+[802-11-wireless]
+mode=infrastructure
+ssid=@HOTSPOT_SSID@
+
+[802-11-wireless-security]
+key-mgmt=wpa-psk
+psk=@HOTSPOT_KEY@
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto

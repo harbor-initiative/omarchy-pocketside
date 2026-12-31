@@ -1,0 +1,21 @@
+{
+  "name": "reply-closed",
+  "base": "reply",
+  "knobs": {
+    "openId": "a1",
+    "replyId": "a1",
+    "steps": [
+      [
+        "type",
+        "Yes, at noon"
+      ],
+      [
+        "state",
+        "reply-none"
+      ]
+    ],
+    "states": [
+      "reply-none"
+    ]
+  }
+}

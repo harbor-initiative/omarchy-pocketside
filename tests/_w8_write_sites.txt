@@ -1,0 +1,91 @@
+service/alerting.py	common.write_file(self.told_file, json.dumps(self.model.told_record()))
+service/alerting.py	common.write_file(self.file, json.dumps(self.model.settings()))
+service/common.py	write_file(EVENTS, "\n".join(keep[-1500:]) + "\n")
+service/common.py	fd = os.open(EVENTS, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+service/common.py	with os.fdopen(fd, "a") as f:
+service/common.py	def write_file(path, text):
+service/common.py	fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+service/common.py	with os.fdopen(fd, "w") as f:
+service/common.py	os.replace(tmp, path)
+service/common.py	path.mkdir(parents=True, exist_ok=True)
+service/files.py	os.link(part, target)
+service/files.py	os.close(os.open(target, os.O_CREAT | os.O_EXCL, 0o600))
+service/files.py	os.replace(part, target)
+service/files.py	fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+service/files.py	with os.fdopen(fd, "wb", buffering=0) as out, open(src, "rb") as inp:
+service/files.py	fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+service/files.py	folder.mkdir(parents=True, exist_ok=True)
+service/files.py	fd = os.open(path.with_suffix(".new"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+service/files.py	with os.fdopen(fd, "wb") as f:
+service/files.py	os.replace(path.with_suffix(".new"), path)
+service/files.py	fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+service/files.py	with os.fdopen(fd, "wb", buffering=0) as f:
+service/files.py	common.write_file(self.index, json.dumps({"v": 1, "files": files}) + "\n")
+service/icons.py	self.folder.mkdir(parents=True, exist_ok=True)
+service/icons.py	fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+service/icons.py	with os.fdopen(fd, "wb") as f:
+service/icons.py	os.replace(tmp, path)
+service/parts.py	common.write_file(common.CONFIG / "phone.json", json.dumps(d, indent=2) + "\n")
+service/screen.py	common.write_file(self.sound_file, json.dumps({"sound": on}) + "\n")
+service/service.py	common.write_file(STATE_FILE, text)
+service/service.py	common.write_file(self.locked_file, v)
+service/service.py	only = os.open(RUN / "lock", os.O_CREAT | os.O_RDWR, 0o600)
+service/settings.py	with open(LOCK, "a") as lock:
+service/settings.py	common.write_file(FILE, json.dumps(d, indent=1) + "\n")
+service/share.py	f = os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600),
+service/share.py	os.replace(part, target)
+setup/fetch.py	folder.mkdir(parents=True, exist_ok=True)
+setup/fetch.py	fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+setup/fetch.py	with opener.open(req, timeout=READ_TIMEOUT) as resp, os.fdopen(fd, "wb") as out:
+setup/fetch.py	with zf.open(info) as src, open(dest, "xb") as out:
+setup/fetch.py	parent.mkdir(parents=True, exist_ok=True)
+setup/fetch.py	tmp.mkdir(mode=0o700)
+setup/fetch.py	os.rename(tmp, target)
+setup/fetch.py	out.mkdir(parents=True, exist_ok=True)
+setup/pair.py	common.write_file(common.CONFIG / "phone.json", json.dumps(data, indent=1) + "\n")
+setup/phone.py	for old in Path(tempfile.gettempdir()).glob(prefix + "*"):
+setup/phone.py	folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+setup/phone.py	self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
+setup/phone.py	fd = os.open(local, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+setup/phone.py	with os.fdopen(fd, "w") as f:
+setup/placed.py	fd = os.open(path, os.O_RDONLY)
+setup/placed.py	os.makedirs(path, 0o700, exist_ok=True)
+setup/placed.py	fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+setup/placed.py	fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
+setup/placed.py	nfd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+setup/placed.py	fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+setup/placed.py	fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
+setup/placed.py	fd = os.open(tmp_arg, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600, dir_fd=dfd)
+setup/placed.py	with os.fdopen(fd, "wb") as f:
+setup/placed.py	os.replace(tmp.name, self.path.name, src_dir_fd=dfd, dst_dir_fd=dfd)
+setup/placed.py	os.replace(tmp, self.path)
+setup/placed.py	os.mkdir(d, 0o700)
+setup/placed.py	os.mkdir(d, 0o700 if any(_under(d, r) for r in roots) else 0o755)
+setup/placed.py	fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+setup/placed.py	with os.fdopen(fd, "wb") as f:
+setup/placed.py	os.replace(tmp, p)
+setup/placed.py	os.mkdir(p, 0o700)
+setup/placed.py	os.mkdir(p, 0o700)
+setup/placed.py	os.mkdir(q, 0o700)
+setup/placed.py	os.symlink(target, p)
+setup/placed.py	os.symlink(target, tmp)
+setup/placed.py	os.replace(tmp, p)
+setup/placed.py	def _root_makedirs(self, folder):
+setup/placed.py	os.mkdir(d, 0o755)
+setup/placed.py	self._root_makedirs(os.path.dirname(p))
+setup/setup.py	fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+setup/setup.py	with os.fdopen(fd, "wb") as f:
+setup/setup.py	common.write_file(path, text)
+setup/setup.py	fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+setup/setup.py	fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+setup/setup.py	with os.fdopen(fd, "w") as f:
+setup/sign.py	folder.mkdir(parents=True, exist_ok=True)
+setup/sign.py	os.replace(tmp, key)
+setup/sign.py	os.replace(tmp, cert)
+setup/sign.py	fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+setup/sign.py	with os.fdopen(fd, "wb") as f:
+setup/sign.py	os.replace(tmp, path)
+setup/system.py	fd = os.open(conf, os.O_RDONLY | os.O_NOFOLLOW)
+setup/system.py	fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+setup/system.py	fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=sfd)
+setup/uninstall.py	folder.mkdir(parents=True, exist_ok=True)

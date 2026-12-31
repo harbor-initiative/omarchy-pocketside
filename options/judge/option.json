@@ -1,0 +1,4 @@
+{ "name": "judge", "title": "What needs me?",
+  "says": "Marks the alerts that may need you, using a model on your phone. It never answers, deletes, opens or calls anything. It can be wrong.",
+  "phone": true, "app": false, "needs": [], "programs": [], "packages": [], "android": [34, 37], "root": false,
+  "bar": ["AlertsHead", "AlertItem", "Line"], "tested": "" }

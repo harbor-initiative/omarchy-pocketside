@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""A stand-in for the setup program, for the tests: the service runs it as `pocketside setup [STEP] --auto` when it
+starts setup itself. The test chooses what a call does by writing a mode into FAKE_DIR/auto.mode (the file is read at
+each call; with none, the mode is code:). A mode is:
+  code:CODE   a sentence, then `code=CODE` (an empty CODE is success)
+  die         exits 3 without a line
+  silent      exits 0 without a line (any mode not named here)
+  hang        starts a child that sleeps, and sleeps: until it is ended
+  busy        prints code=busy and no sentence, as a repair that finds the lock held does
+Each call is added to FAKE_DIR/setup.log; a hang writes the child's pid to FAKE_DIR/child.pid."""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+folder = Path(os.environ["FAKE_DIR"])
+flag = sys.argv[-1]
+with (folder / "setup.log").open("a") as f:
+    f.write(" ".join(sys.argv[1:]) + "\n")
+mode_file = folder / (flag.lstrip("-") + ".mode")
+mode = mode_file.read_text().strip() if mode_file.exists() else "code:"
+if mode.startswith("code:"):
+    print("bridge: Sentence from setup.")
+    print("code=" + mode.split(":", 1)[1])
+elif mode == "die":
+    sys.exit(3)
+elif mode == "hang":
+    child = subprocess.Popen(["sleep", "600"])
+    (folder / "child.pid").write_text(str(child.pid))
+    time.sleep(600)
+elif mode == "busy":
+    print("code=busy")

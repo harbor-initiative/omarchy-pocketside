@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+[Desktop Entry]
+Type=Application
+Name=Call on your phone
+Exec=@POCKETSIDE@ dial link %u
+Icon=pocketside
+NoDisplay=true
+MimeType=x-scheme-handler/tel;

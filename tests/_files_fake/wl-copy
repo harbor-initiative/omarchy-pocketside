@@ -1,0 +1,76 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Stands in for wl-copy, with the options of its --help. Text on standard input becomes the clipboard, or the
+selection with -p. Text given as words is refused: Pocketside never puts text in an argument, so a test that sees
+it fails. Each call is recorded in FAKE_DIR/wl-copy.log."""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _rec  # noqa: E402
+
+def clears_so_far():
+    with open(os.path.join(_rec.fake_dir(), "wl-copy.log")) as f:
+        return sum(1 for line in f if '"clear": true' in line)
+
+
+FLAGS = {"-o", "--paste-once", "-f", "--foreground", "-c", "--clear", "-p", "--primary", "-n", "--trim-newline",
+         "--sensitive"}
+WITH_VALUE = {"-t", "--type", "-s", "--seat"}
+argv = sys.argv[1:]
+_rec.record("wl-copy", argv)
+flags, value, words, i = set(), {}, [], 0
+while i < len(argv):
+    a = argv[i]
+    if a in FLAGS:
+        flags.add(a)
+    elif a in WITH_VALUE and i + 1 < len(argv):
+        value[a] = argv[i + 1]
+        i += 1
+    elif a in ("-v", "--version", "-h", "--help"):
+        print("wl-copy (test stand-in)")
+        sys.exit(0)
+    elif a.startswith("-"):
+        sys.stderr.write(f"wl-copy: unknown option {a}\n")
+        sys.exit(2)
+    else:
+        words.append(a)
+    i += 1
+if words:
+    _rec.record("wl-copy", argv, {"text_as_argument": True})
+    sys.stderr.write("wl-copy: text as arguments is refused by the test stand-in\n")
+    sys.exit(2)
+if "-c" in flags or "--clear" in flags:
+    _rec.record("wl-copy", argv, {"clear": True})
+    later = os.path.join(_rec.fake_dir(), "wl-copy.fault")
+    if os.path.exists(later) and open(later).read().strip() == "clear-later" and clears_so_far() >= 2:
+        os.remove(later)                                 # the emptying after a press is refused once
+        sys.stderr.write("wl-copy: clearing refused by the test stand-in\n")
+        sys.exit(1)
+    if os.path.exists(os.path.join(_rec.fake_dir(), "clear_fails")):     # a test makes emptying fail
+        sys.stderr.write("wl-copy: clearing refused by the test stand-in\n")
+        sys.exit(1)
+    _rec.empty("primary" if "-p" in flags or "--primary" in flags else "regular")
+    sys.exit(0)
+data = sys.stdin.buffer.read()
+fault_file = os.path.join(_rec.fake_dir(), "wl-copy.fault")     # a test makes the next copies fail (page restore)
+fault = open(fault_file).read().strip() if os.path.exists(fault_file) else ""
+if fault == "refuse-once":
+    os.remove(fault_file)
+    sys.stderr.write("wl-copy: refused by the test stand-in\n")
+    sys.exit(1)
+if fault == "refuse":
+    sys.stderr.write("wl-copy: refused by the test stand-in\n")
+    sys.exit(1)
+if fault == "hang":                                 # stays here 8 s, then copies: a copy that is ended never does
+    with open(os.path.join(_rec.fake_dir(), "wl-copy.pids"), "a") as f:
+        f.write(f"{os.getpid()}\n")
+    import time
+    time.sleep(8)
+if "-n" in flags or "--trim-newline" in flags:
+    data = data[:-1] if data.endswith(b"\n") else data
+mime = value.get("-t") or value.get("--type") or "text/plain"
+_rec.store("primary" if "-p" in flags or "--primary" in flags else "regular", data, mime,
+           "--sensitive" in flags)

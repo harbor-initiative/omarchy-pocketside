@@ -1,0 +1,14 @@
+{
+  "name": "photos-error",
+  "base": "connected-empty",
+  "state": {
+    "photos": {
+      "state": "error",
+      "items": [],
+      "error": {
+        "code": "photos",
+        "text": "Could not read the phone's photos. Press Retry."
+      }
+    }
+  }
+}

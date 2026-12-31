@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1
+     Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE -->
+<resources>
+    <string name="app_name">Pocketside</string>
+    <string name="share_target">My computer</string>
+    <string name="channel_sending">Sending to your computer</string>
+    <string name="channel_failed">Not sent</string>
+    <string name="sending">Sending to your computer.</string>
+    <string name="sending_count">Sending item %1$d of %2$d.</string>
+    <string name="sent">Sent to your computer.</string>
+    <string name="refused">Your computer couldn\'t save it. Please share it again.</string>
+    <string name="too_many">Please share %1$d or fewer things at a time.</string>
+    <string name="notices_off">Notices are off, so a failed share will not show here. Turn them on in Settings.</string>
+    <string name="too_big">That is too big to send. Share a smaller file instead.</string>
+    <string name="too_long">That text is too long to send. Share it in shorter parts.</string>
+    <string name="not_connected">Your computer isn\'t connected. Connect it, then share again.</string>
+    <string name="not_arrived">That didn\'t arrive. Please share it again.</string>
+    <string name="no_answer">Your computer didn\'t answer. Please share it again.</string>
+    <string name="update">Please update Pocketside on your computer.</string>
+    <string name="no_room">Your computer has no room for that. Free some space, then share again.</string>
+    <string name="enough">That is a lot for one hour. Please try again later.</string>
+    <string name="you_wrote">You: %1$s</string>
+    <string name="from_person">%1$s: %2$s</string>
+    <string name="other_profile">%1$s (other profile)</string>
+</resources>

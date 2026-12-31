@@ -1,0 +1,17 @@
+{
+  "internet.auto": "Switching by itself. It can't be cancelled from here.",
+  "internet.none": "No internet",
+  "internet.connecting": "Connecting to the phone's internet...",
+  "internet.returning": "Going back to Wi-Fi...",
+  "internet.month": "%1 this month",
+  "internet.cancel": "Cancel",
+  "internet.switching": "Switching...",
+  "internet.noneCard": "This computer has no internet.",
+  "internet.tile": "Hotspot",
+  "internet.tileSlow": "On, slow",
+  "internet.menu": "Phone hotspot",
+  "internet.on": "On",
+  "internet.off": "Off",
+  "internet.slow": "Slow",
+  "internet.error": "Couldn't switch."
+}

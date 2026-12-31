@@ -1,0 +1,9 @@
+{
+  "name": "locked",
+  "base": "secrets",
+  "knobs": {
+    "part": "panel",
+    "locked": true,
+    "silencedOpen": true
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "paper.add": "Add to a PDF",
+  "paper.remove": "Take out of the PDF",
+  "paper.pages": { "one": "%1 page", "other": "%1 pages" },
+  "paper.most": "%1 pages at most.",
+  "paper.make": "Make PDF",
+  "paper.clear": "Clear the pages",
+  "paper.getting": "Getting page %1 of %2...",
+  "paper.reading": "Reading page %1 of %2...",
+  "paper.stop": "Stop"
+}

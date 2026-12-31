@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "harbor-initiative.pocketside",
+  "name": "Pocketside",
+  "version": "0.1.0",
+  "author": "HARBOR Initiative",
+  "license": "LicenseRef-MITNC-1.1",
+  "description": "Shows your Android phone in the bar: battery, alerts, screen, sound and shared files, on this computer.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "bar/BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Pocketside",
+    "description": "Your phone in the bar: battery, alerts and screen. Click for the panel, right-click for options",
+    "category": "Phone",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

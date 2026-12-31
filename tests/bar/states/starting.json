@@ -1,0 +1,28 @@
+{
+  "name": "starting",
+  "knobs": {
+    "part": "panel",
+    "startLimit": 600000
+  },
+  "placed": {
+    "v": 1,
+    "done": true
+  },
+  "state": null,
+  "settings": {
+    "v": 1,
+    "size": "auto",
+    "quality": "medium",
+    "folders": [],
+    "on": {
+      "clipboard": true,
+      "codes": true,
+      "replies": true,
+      "photos": true,
+      "save": true,
+      "links": true,
+      "keys": true,
+      "dock": true
+    }
+  }
+}

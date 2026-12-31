@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# A stand-in for the screen server of the phone, for the tests on a computer. It logs its call and its CLASSPATH to
+# calls.log in PK_CALLS, then runs until it is stopped, as the real one does: nothing connects to it here.
+mkdir -p "$PK_CALLS"
+{ printf "%s" "$(basename "$0")"; for a in "$@"; do printf "\037%s" "$a"; done; printf "\n"; } >> "$PK_CALLS/calls.log"
+printf "%s\037CLASSPATH=%s\n" "$(basename "$0")-env" "$CLASSPATH" >> "$PK_CALLS/calls.log"
+exec sleep 60

@@ -1,0 +1,7 @@
+{
+  "name": "peeking",
+  "helper": true,
+  "base": "secrets",
+  "knobs": { "part": "bar" },
+  "state": { "ready": ["screen", "sound", "alerts", "pause", "send", "page", "clipboard", "photos", "replies", "peek"] }
+}

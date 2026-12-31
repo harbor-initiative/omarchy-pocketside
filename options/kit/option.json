@@ -1,0 +1,4 @@
+{ "name": "kit", "title": "Testing kit",
+  "says": "For your own app builds: install them after you confirm, read their logs, set dark mode and big text. Web servers on this computer whose port you give become reachable from the phone's browser.",
+  "phone": true, "app": false, "needs": [], "programs": ["xdg-terminal-exec"], "packages": ["xdg-terminal-exec"],
+  "android": [34, 37], "root": false, "bar": ["Row", "Page"], "tested": "" }

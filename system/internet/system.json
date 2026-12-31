@@ -1,0 +1,36 @@
+{
+  "v": 1,
+  "owner": "internet",
+  "files": [
+    {
+      "dest": "/etc/NetworkManager/system-connections/pocketside-pan.nmconnection",
+      "mode": "600",
+      "source": "pocketside-pan.nmconnection",
+      "why": "connects to the phone's Bluetooth network"
+    },
+    {
+      "dest": "/etc/NetworkManager/system-connections/pocketside-hotspot.nmconnection",
+      "mode": "600",
+      "source": "pocketside-hotspot.nmconnection",
+      "why": "joins the phone's Wi-Fi hotspot"
+    },
+    {
+      "dest": "/etc/NetworkManager/system-connections/pocketside-beacon.nmconnection",
+      "mode": "600",
+      "source": "pocketside-beacon.nmconnection",
+      "why": "lets the phone join a temporary network of this computer"
+    },
+    {
+      "dest": "/etc/NetworkManager/dispatcher.d/90-pocketside-internet",
+      "mode": "755",
+      "source": "90-pocketside-internet",
+      "why": "opens DHCP and DNS on the firewall for Pocketside's connection only"
+    },
+    {
+      "dest": "/usr/local/lib/pocketside/internet-fw.sh",
+      "mode": "755",
+      "source": "internet-fw.sh",
+      "why": "adds and removes the firewall rules for Pocketside's connection"
+    }
+  ]
+}

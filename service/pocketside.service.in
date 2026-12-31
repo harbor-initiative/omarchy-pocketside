@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# Filled in by setup: @DATA@ is the data folder of Pocketside (XDG_DATA_HOME or its default). Its other folders
+# come from the user's own XDG settings (%E, %S, %t); nothing else here names a path of the user.
+[Unit]
+Description=Pocketside: the phone on this computer
+After=graphical-session.target
+PartOf=graphical-session.target
+# a fault that stays is not retried for ever: 30 starts in 5 minutes, then `pocketside start` tries again
+StartLimitIntervalSec=300
+StartLimitBurst=30
+
+[Service]
+# -B: no compiled files beside the copy, so that an uninstall finds only what setup put there
+ExecStart=/usr/bin/python3 -B -I @DATA@/current/service/pocketside serve
+Restart=on-failure
+RestartSec=2
+# only the service itself is stopped: a running helper must finish its work
+KillMode=process
+# a crash writes no core dump: the service's memory holds alert text
+LimitCORE=0
+# the service's own memory and tasks, as far as the sound, the screen and the bus allow
+MemoryHigh=1536M
+TasksMax=512
+NoNewPrivileges=yes
+UMask=0077
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+SystemCallArchitectures=native
+# after a stop no old state may look alive, and our own adb server ends with it
+ExecStopPost=-/usr/bin/rm -f %t/pocketside/state.json
+ExecStopPost=-/usr/bin/env ANDROID_ADB_SERVER_PORT=5041 ADB_MDNS_AUTO_CONNECT=0 HOME=%E/pocketside/adb /usr/bin/adb kill-server
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,4 @@
+{ "name": "folio", "title": "Send to Phone in Folio",
+  "says": "Adds \"Send to Phone\" to the file manager's menu. It only sends the files you choose.",
+  "phone": false, "app": false, "needs": [], "programs": ["folio"], "packages": ["folio"], "root": false,
+  "bar": [], "tested": "" }

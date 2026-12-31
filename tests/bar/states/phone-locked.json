@@ -1,0 +1,9 @@
+{
+  "name": "phone-locked",
+  "base": "many-alerts",
+  "state": {
+    "phone": {
+      "locked": true
+    }
+  }
+}

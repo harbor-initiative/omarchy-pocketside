@@ -1,0 +1,27 @@
+{
+  "name": "reply-no",
+  "helper": true,
+  "base": "reply",
+  "state": {
+    "alerts": [
+      {
+        "id": "a1",
+        "pkg": "example.mail",
+        "app": "Mail",
+        "title": "Sam",
+        "text": "Lunch?",
+        "when": 1799999940,
+        "seen": "s1",
+        "code": false,
+        "reply": true,
+        "clear": true,
+        "open": true,
+        "status": null,
+        "sent": 0,
+        "tried": 1,
+        "refused": "unsent",
+        "icon": ""
+      }
+    ]
+  }
+}

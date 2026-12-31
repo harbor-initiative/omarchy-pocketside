@@ -1,0 +1,10 @@
+{
+  "name": "charging",
+  "base": "connected-empty",
+  "state": {
+    "phone": {
+      "charging": true,
+      "battery": 55
+    }
+  }
+}

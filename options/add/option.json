@@ -1,0 +1,21 @@
+{
+  "name": "add",
+  "title": "Quick add",
+  "says": "Add a reminder, timer, alarm, event or note to your phone by typing one line here. It is made only in your phone's own apps, and only where those apps answer.",
+  "phone": true,
+  "app": false,
+  "needs": [],
+  "programs": [],
+  "packages": [],
+  "android": [36, 37],
+  "root": false,
+  "bar": ["Row", "Window"],
+  "tested": "",
+  "keys": [
+    {
+      "keys": "SUPER + CTRL + Q",
+      "description": "Quick add",
+      "command": "pocketside add open"
+    }
+  ]
+}

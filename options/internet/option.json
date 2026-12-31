@@ -1,0 +1,4 @@
+{ "name": "internet", "title": "Phone internet",
+  "says": "Uses your phone's hotspot on this computer when there is no network. It needs Tailscale and the system files this option asks for.",
+  "phone": false, "app": false, "needs": [], "programs": ["nmcli", "bluetoothctl", "iw", "curl", "ip", "tailscale"], "packages": ["networkmanager", "bluez-utils", "iw", "curl", "iproute2", "tailscale"], "android": [34, 37], "root": true,
+  "bar": ["Tile", "Card", "Glyph", "Row"], "tested": "" }

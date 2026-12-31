@@ -1,0 +1,5 @@
+{
+  "quiet.card": "Your phone is quiet too. Calls won't ring.",
+  "quiet.keep": "Keep it ringing",
+  "quiet.noAccess": "Your phone couldn't go quiet. Run pocketside setup."
+}

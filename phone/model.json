@@ -1,0 +1,14 @@
+[
+  {"name": "e2b.gguf", "bytes": 2841481184, "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52", "kind": "weights"},
+  {"name": "llama-server", "bytes": 7192, "sha256": "db82377125f69e87c06b402bba1af072e2a4c4cc9945946e4d6378cc213a84d7", "kind": "program"},
+  {"name": "libllama-server-impl.so", "bytes": 79217056, "sha256": "ccad79975b57d67e195cef23e6e2ba94d35a8d232af433a19a7bc6eb4750bf5b", "kind": "program"},
+  {"name": "libllama-common.so", "bytes": 96200728, "sha256": "39857f2a8c1085584a822eea32cf6203c82321654c0cee86c1ff410fec5536c4", "kind": "program"},
+  {"name": "libmtmd.so", "bytes": 24852160, "sha256": "0efe516b5279ea02067ec358290a385088937ec2f1ac14f5060f3fa866464ff5", "kind": "program"},
+  {"name": "libllama.so", "bytes": 48673712, "sha256": "e92885289b5ff46ae7e1f65f0c45ef6ba0bda3b4b25d9a6010b3787836c53c31", "kind": "program"},
+  {"name": "libggml.so", "bytes": 4930384, "sha256": "9e6e4fd01ee2d104df5acac5384ac9f9ac38a99138b38b228f64eccceb769b7b", "kind": "program"},
+  {"name": "libggml-base.so", "bytes": 8764760, "sha256": "74c81748183035f926a9efaf7096e4589da1bfcecdc8930841de088c8dc1b45e", "kind": "program"},
+  {"name": "libggml-cpu-android_armv8.6_1.so", "bytes": 6186280, "sha256": "e5447d25d98140ade4882a1eb48bf4b5e2b1963400945f4bf9957ab281df34e4", "kind": "program"},
+  {"name": "libggml-cpu-android_armv8.2_2.so", "bytes": 6075944, "sha256": "976656f8905bdd3e2ec35c8ae738b5fe657ad405a8d40ea8f2af2ec4e9ba7273", "kind": "program"},
+  {"name": "LICENSE", "bytes": 1078, "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d", "kind": "licence"},
+  {"name": "Apache-2.0.txt", "bytes": 10280, "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff", "kind": "licence"}
+]

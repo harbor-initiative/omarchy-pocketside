@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# Stands in for the file-type tool with a pause, so that a second answer can come while a save is still
+# checking its file.
+sleep 0.5
+exec file "$@"

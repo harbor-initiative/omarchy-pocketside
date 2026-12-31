@@ -1,0 +1,3 @@
+{ "name": "template", "title": "Example option", "says": "Does nothing on the phone but answer one test verb.",
+  "phone": true, "needs": [], "programs": [], "packages": [], "android": [34, 37], "root": false, "bar": ["Row"],
+  "tested": "not run on a phone: an example for the tests and for contributors" }

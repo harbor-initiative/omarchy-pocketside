@@ -1,0 +1,4 @@
+{ "name": "battery", "title": "Phone battery notices",
+  "says": "Tells you when your phone's battery is low or full and, with NetworkManager, when you leave a network and your phone stays behind.",
+  "phone": true, "app": false, "needs": [], "programs": [], "packages": [], "android": [34, 37], "root": false,
+  "bar": [], "tested": "" }

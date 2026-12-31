@@ -1,0 +1,9 @@
+{
+  "name": "opening",
+  "base": "connected-empty",
+  "state": {
+    "screen": {
+      "state": "opening"
+    }
+  }
+}

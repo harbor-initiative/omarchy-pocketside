@@ -1,0 +1,4 @@
+{ "name": "apps", "title": "Alerts open here",
+  "says": "A click on an alert, or its Open button, opens the app in a window here, on a second screen of your phone. Screens that forbid pictures, like a bank or codes, stay black.",
+  "phone": true, "app": true, "needs": [], "programs": [], "packages": [], "android": [36, 37], "root": false,
+  "bar": ["AlertItem"], "tested": "" }

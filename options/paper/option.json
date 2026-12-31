@@ -1,0 +1,5 @@
+{ "name": "paper", "title": "Photos to PDF",
+  "says": "Choose photos of pages and make one searchable PDF. The pages are read on this computer, in a closed box; nothing is sent anywhere.",
+  "phone": false, "app": false, "needs": [], "programs": ["tesseract", "magick", "bwrap", "pdfunite"],
+  "packages": ["tesseract", "tesseract-data-eng", "tesseract-data-osd", "imagemagick", "bubblewrap", "poppler"],
+  "root": false, "bar": ["Line", "PhotoItem"], "tested": "" }

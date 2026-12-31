@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# Pocketside: the computer's own temporary network that the phone joins by hand. system internet fills
+# the beacon name and password once at install; NetworkManager's shared mode runs DHCP and DNS on it.
+[connection]
+id=pocketside-beacon
+uuid=6f2d5a10-3f2e-4e8a-9a11-0b7c7d000003
+type=802-11-wireless
+autoconnect=false
+
+[802-11-wireless]
+mode=ap
+ssid=@BEACON_SSID@
+
+[802-11-wireless-security]
+key-mgmt=wpa-psk
+psk=@BEACON_KEY@
+
+[ipv4]
+method=shared
+
+[ipv6]
+method=ignore

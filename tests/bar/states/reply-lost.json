@@ -1,0 +1,25 @@
+{
+  "name": "reply-lost",
+  "base": "reply",
+  "knobs": {
+    "openId": "a1",
+    "replyId": "a1",
+    "steps": [
+      [
+        "type",
+        "Yes, at noon"
+      ],
+      [
+        "press",
+        "Send"
+      ],
+      [
+        "state",
+        "connected-empty"
+      ]
+    ],
+    "states": [
+      "connected-empty"
+    ]
+  }
+}

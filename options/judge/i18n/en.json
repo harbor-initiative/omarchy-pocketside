@@ -1,0 +1,18 @@
+{
+  "judge.button": "What needs me?",
+  "judge.looking": {
+    "one": "Reading %1 alert. About half a minute.",
+    "other": "Reading %1 alerts. About half a minute."
+  },
+  "judge.lookingLong": {
+    "one": "Reading %1 alert. About a minute.",
+    "other": "Reading %1 alerts. About a minute."
+  },
+  "judge.stop": "Stop",
+  "judge.some": "%1 of %2 may need you. It can miss one.",
+  "judge.someNewest": "%1 of the newest %2 may need you. It can miss one.",
+  "judge.none": "None of the %1 looks like it needs you. It can miss one.",
+  "judge.noneNewest": "None of the newest %1 looks like it needs you. It can miss one.",
+  "judge.clear": "Take the marks away",
+  "judge.mark": "May need you"
+}

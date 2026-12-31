@@ -1,0 +1,86 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Stands in for wl-paste, with the options of its --help: -l/--list-types, -n/--no-newline, -t/--type, -p/--primary,
+and -w/--watch COMMAND, which runs COMMAND once now and again at each copy, with the copied data on its standard input
+and CLIPBOARD_STATE set. A process watching writes its pid to FAKE_DIR/watch.pid. Unknown options are refused."""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _rec  # noqa: E402
+
+FLAGS = {"-l", "--list-types", "-n", "--no-newline", "-p", "--primary", "-v", "--version", "-h", "--help"}
+WITH_VALUE = {"-t", "--type", "-s", "--seat"}
+argv = sys.argv[1:]
+_rec.record("wl-paste", argv)
+if "-h" in argv or "--help" in argv:
+    print("wl-paste (test stand-in)")
+    sys.exit(0)
+flags, value, i = set(), {}, 0
+while i < len(argv):
+    a = argv[i]
+    if a in ("-w", "--watch"):
+        command = argv[i + 1:]
+        break
+    if a in FLAGS:
+        flags.add(a)
+    elif a in WITH_VALUE and i + 1 < len(argv):
+        value[a] = argv[i + 1]
+        i += 1
+    else:
+        sys.stderr.write(f"wl-paste: unknown option {a}\n")
+        sys.exit(2)
+    i += 1
+which = "primary" if "-p" in flags or "--primary" in flags else "regular"
+
+
+def content():
+    return _rec.read_clip(which)
+
+
+if "--watch" in argv or "-w" in argv:
+    with open(os.path.join(_rec.fake_dir(), "watch.pid"), "w") as f:
+        f.write(str(os.getpid()))
+    _rec.record("wl-paste", argv, {"watch": True})
+
+    def run_once():
+        now = content()
+        env = dict(os.environ, CLIPBOARD_STATE="data" if now else "nil")
+        subprocess.run(command, input=now[0] if now else b"", env=env, timeout=30)
+        sys.stdout.flush()
+
+    path = os.path.join(_rec.clip_dir(), "version")
+
+    def version():
+        return open(path).read() if os.path.exists(path) else ""
+
+    last = version()                    # taken before the first run, so that a copy made during it is seen
+    run_once()
+    open(os.path.join(_rec.fake_dir(), "watch.ready"), "w").close()     # the first run is done
+    while True:
+        time.sleep(0.05)
+        now = version()
+        if now != last:
+            last = now
+            run_once()
+now = content()
+if now is None:
+    sys.stderr.write("Nothing is copied\n")
+    sys.exit(1)
+data, mime, sensitive = now
+if "-l" in flags or "--list-types" in flags:
+    types = [mime]
+    if sensitive:
+        types.append("x-kde-passwordManagerHint")
+    print("\n".join(types))
+    sys.exit(0)
+if "-t" in value or "--type" in value:
+    wanted = value.get("-t") or value.get("--type")
+    if wanted not in ("text", "text/plain", mime.split(";")[0]) and wanted != mime:
+        sys.stderr.write("Nothing is copied\n")
+        sys.exit(1)
+sys.stdout.buffer.write(data if "-n" in flags or "--no-newline" in flags else data + b"\n")

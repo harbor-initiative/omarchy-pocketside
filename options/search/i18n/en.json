@@ -1,0 +1,11 @@
+{
+  "search.open": "Find a photo",
+  "search.placeholder": "What's on it?",
+  "search.close": "Close the search",
+  "search.searching": "Searching...",
+  "search.none": "Nothing found. Try one simple word, like receipt.",
+  "search.count": "%1 of %2",
+  "search.countMore": "%1 of %2+",
+  "search.error": "Couldn't search your phone's photos. Try again.",
+  "search.retry": "Retry"
+}

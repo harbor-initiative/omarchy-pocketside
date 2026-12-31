@@ -1,0 +1,12 @@
+{
+  "name": "photos-error-long",
+  "base": "photos-error",
+  "state": {
+    "photos": {
+      "error": {
+        "code": "photos",
+        "text": "Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. Could not read the phone's photos. "
+      }
+    }
+  }
+}

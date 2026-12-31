@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# Stands in for the desktop's file chooser, which fails at once: the pop-up for a failed chooser is what the test sees.
+exit 2

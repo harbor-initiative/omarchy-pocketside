@@ -1,0 +1,11 @@
+{
+  "name": "reply-replied",
+  "helper": true,
+  "base": "connected-empty",
+  "state": {
+    "replied": {
+      "a1": 1
+    },
+    "unread": 0
+  }
+}

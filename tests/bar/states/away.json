@@ -1,0 +1,40 @@
+{
+  "name": "away",
+  "base": "many-alerts",
+  "state": {
+    "phone": {
+      "connected": false,
+      "bridge": false,
+      "battery": null,
+      "reason": {
+        "code": "away",
+        "text": "Your phone isn't nearby. Check that it is on."
+      }
+    },
+    "ready": [
+      "alerts",
+      "pause"
+    ],
+    "alerts": [
+      {
+        "id": "a1",
+        "pkg": "example.mail",
+        "app": "Mail",
+        "title": "Sam",
+        "text": "Lunch?",
+        "when": 1799999940,
+        "seen": "s1",
+        "code": false,
+        "reply": false,
+        "clear": true,
+        "open": true,
+        "status": null,
+        "sent": 0,
+        "tried": 0,
+        "refused": null,
+        "icon": ""
+      }
+    ],
+    "unread": 1
+  }
+}

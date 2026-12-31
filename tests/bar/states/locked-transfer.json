@@ -1,0 +1,7 @@
+{
+  "name": "locked-transfer",
+  "base": "transfer",
+  "knobs": {
+    "locked": true
+  }
+}

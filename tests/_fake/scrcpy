@@ -1,0 +1,126 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Stands in for scrcpy 5.0.1. `--version` says so (FAKE_SCRCPY changes it). With FAKE_SCREEN set it is a window:
+it asks "adb" (the service's adb-standin) for the server the way scrcpy does, takes its local connections and shows
+a picture when the first bytes come. What it was asked goes to FAKE_DIR/window.json. FAKE_DIR/window.mode changes
+how it behaves: "die" ends at once, "silent" never shows a picture, "sound_fail" fails on its sound. An empty
+FAKE_DIR/window.close file ends the window as if its user had closed it."""
+import json
+import signal
+import os
+import random
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _record  # noqa: E402
+
+_record.record("scrcpy")
+if "--version" in sys.argv[1:]:
+    print(os.environ.get("FAKE_SCRCPY", "scrcpy 5.0.1 <https://example.org/scrcpy>"))
+    sys.exit(0)
+if not os.environ.get("FAKE_SCREEN"):
+    sys.exit(0)
+
+folder = Path(os.environ["FAKE_DIR"])
+sys.stderr = open(folder / "window.err", "a", buffering=1)
+args = sys.argv[1:]
+(folder / "window.close").unlink(missing_ok=True)
+mode = (folder / "window.mode").read_text().strip() if (folder / "window.mode").exists() else ""
+env = {k: os.environ.get(k) for k in ("ADB", "LINK_SOCK", "SDL_APP_ID", "SDL_VIDEO_DRIVER")}
+(folder / "window.json").write_text(json.dumps({"args": args, "env": env}))
+if mode == "die":
+    print("ERROR: made up", flush=True)
+    sys.exit(1)
+adb = os.environ["ADB"]
+
+
+def adb_run(*a):
+    return subprocess.run([adb, "-s", "pocketside", *a], capture_output=True, text=True, timeout=20)
+
+
+if "pocketside device" not in adb_run("devices", "-l").stdout:
+    sys.exit(1)
+pushed = adb_run("push", "/usr/share/scrcpy/scrcpy-server", "/data/local/tmp/scrcpy-server.jar").returncode
+(folder / "window.push").write_text(str(pushed))
+scid = "%08x" % random.getrandbits(31)
+port = random.randint(20000, 40000)
+while adb_run("forward", f"tcp:{port}", f"localabstract:scrcpy_{scid}").returncode:
+    port += 1
+(folder / "window.port").write_text(str(port))
+audio = "--no-audio" not in args
+flag = {"--max-size": "max_size", "--video-bit-rate": "video_bit_rate", "--max-fps": "max_fps"}
+server_args = ["5.0.1", f"scid={scid}", "log_level=info", "video_codec=h264", "control=true",
+               "tunnel_forward=true", "clipboard_autosync=false", "power_off_on_close=true"]
+for a in args:
+    name, _, value = a.partition("=")
+    if name in flag:
+        server_args.append(f"{flag[name]}={value}")
+server_args.append(f"audio_bit_rate={next(a.partition('=')[2] for a in args if a.startswith('--audio-bit-rate='))}"
+                   if audio else "audio=false")
+server = subprocess.Popen([adb, "-s", "pocketside", "shell", "CLASSPATH=/data/local/tmp/scrcpy-server.jar",
+                           "app_process", "/", "com.genymobile.scrcpy.Server", *server_args])
+# hold_sound: only the picture connects at first; the sound and the control come after FAKE_DIR/go, in that order
+hold = mode == "hold_sound" and audio
+socks = [socket.create_connection(("127.0.0.1", port), 10)] if hold else \
+    [socket.create_connection(("127.0.0.1", port), 10) for _ in range(3 if audio else 2)]
+try:
+    if mode == "silent":
+        while True:
+            time.sleep(0.1)
+    video, control = socks[0], socks[-1]
+    for s in ([video] if hold else [video, control]):
+        s.settimeout(10)
+        got = s.recv(1)                          # the server's dummy byte
+        if got != b"\0":
+            raise SystemExit(f"no dummy byte: {got!r}")
+    if mode == "sound_fail" and audio:
+        print("ERROR: Could not initialize SDL audio: made up", flush=True)
+        sys.exit(1)
+    video.recv(1024)                              # the first picture bytes
+    if mode == "longline":                        # a line longer than the reader's limit, before the picture's line
+        print("x" * 200000, flush=True)
+    print("INFO: Texture: 1x1", flush=True)
+    if mode == "stubborn":                        # ignores its stop signal and the close file: only a kill ends it
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        (folder / "window.pid").write_text(str(os.getpid()))
+        while True:
+            time.sleep(0.1)
+    if hold:
+        end = time.monotonic() + 30
+        while not (folder / "go").exists() and time.monotonic() < end:
+            time.sleep(0.02)
+        sound = socket.create_connection(("127.0.0.1", port), 10)
+        control = socket.create_connection(("127.0.0.1", port), 10)
+        control.settimeout(10)
+        if control.recv(1) != b"\0":
+            raise SystemExit("no dummy byte on the control")
+        socks += [sound, control]
+        sound.settimeout(0.2)                     # what the service sends to the server's sound socket, in 2 s
+        heard, end = b"", time.monotonic() + 2
+        while time.monotonic() < end:
+            try:
+                chunk = sound.recv(65536)
+            except socket.timeout:
+                continue
+            if not chunk:
+                break
+            heard += chunk
+        (folder / "sound.bin").write_bytes(heard)
+    if os.environ.get("FAKE_CONTROL"):
+        control.sendall(bytes.fromhex(os.environ["FAKE_CONTROL"]))   # input typed in the window, as hex
+    video.settimeout(0.05)
+    while not (folder / "window.close").exists():
+        try:
+            if video.recv(65536) == b"":
+                print("WARN: Device disconnected", flush=True)
+                sys.exit(2)
+        except socket.timeout:
+            pass
+    sys.exit(0)
+finally:
+    server.kill()

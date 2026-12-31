@@ -1,0 +1,18 @@
+{
+  "name": "menu-option",
+  "base": "menu",
+  "state": {
+    "ready": [
+      "screen",
+      "sound",
+      "alerts",
+      "pause",
+      "send",
+      "page",
+      "clipboard",
+      "photos",
+      "replies",
+      "template"
+    ]
+  }
+}

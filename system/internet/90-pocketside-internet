@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# NetworkManager runs this when a connection goes up or down. Only for Pocketside's own connections it opens
+# DHCP and DNS on the firewall for that connection's interface, and closes them again when it goes down.
+set -eu
+IFACE=${IFACE:-}
+ACTION=${ACTION:-}
+CONNECTION=${CONNECTION_ID:-}
+case "$CONNECTION" in
+  pocketside-pan|pocketside-hotspot|pocketside-beacon) ;;
+  *) exit 0 ;;
+esac
+case "$IFACE" in
+  tailscale*) exit 0 ;;
+esac
+case "$ACTION" in
+  up) exec /usr/local/lib/pocketside/internet-fw.sh up "$IFACE" "$CONNECTION" ;;
+  down) exec /usr/local/lib/pocketside/internet-fw.sh down "$IFACE" "$CONNECTION" ;;
+  *) exit 0 ;;
+esac

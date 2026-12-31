@@ -1,0 +1,23 @@
+{
+  "name": "eight-tiles",
+  "base": "connected-empty",
+  "state": {
+    "ready": [
+      "screen",
+      "sound",
+      "alerts",
+      "pause",
+      "send",
+      "page",
+      "clipboard",
+      "photos",
+      "replies",
+      "ring",
+      "folio",
+      "battery",
+      "quiet",
+      "calls",
+      "internet"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "bar-connected",
+  "base": "many-alerts",
+  "knobs": {
+    "part": "bar"
+  }
+}

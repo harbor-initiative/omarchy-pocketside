@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Pocketside
+Comment=Show or hide the phone's screen
+Exec=@POCKETSIDE@ screen toggle
+Icon=pocketside
+Terminal=false
+StartupNotify=false
+StartupWMClass=pocketside
+Categories=Utility;
+X-Omarchy-Dock-Click=new

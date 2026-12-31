@@ -1,0 +1,7 @@
+{
+  "name": "old-state",
+  "base": "connected-empty",
+  "knobs": {
+    "age": 300
+  }
+}

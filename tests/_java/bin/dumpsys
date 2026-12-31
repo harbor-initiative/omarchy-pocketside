@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# A stand-in for a program of the phone, for the tests on a computer. It logs its call to calls.log in PK_CALLS, one
+# line each, the program first and then the arguments, separated by the unit separator (octal 037). It answers from
+# the files in PK_PHONE that a test may leave there.
+mkdir -p "$PK_CALLS"; { printf "%s" "$(basename "$0")"; for a in "$@"; do printf "\037%s" "$a"; done; printf "\n"; } >> "$PK_CALLS/calls.log"
+case "$1" in
+  battery) cat "$PK_PHONE/battery.txt" 2>/dev/null || printf "  level: 80\n  powered: false\n" ;;
+  display) cat "$PK_PHONE/display.txt" 2>/dev/null ;;
+esac
+exit 0

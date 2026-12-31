@@ -1,0 +1,344 @@
+# Pocketside
+
+Shows your Android phone in the Omarchy bar: battery, alerts, screen, sound and shared files, on this computer.
+Publisher: **HARBOR Initiative**. Licence: **MITNC-1.1** (source-available, not OSI open source; see [Licence](#licence)).
+
+> **Removing Pocketside?** From the plugin folder (`~/.config/omarchy/plugins/harbor-initiative.pocketside`) run
+> `pocketside uninstall` **before** `omarchy plugin remove harbor-initiative.pocketside`. Omarchy's
+> `plugin remove` deletes only the plugin folder and runs no hook: the service, installed copy, keys, desktop
+> entry, dock icon, window rules and everything on the phone would otherwise stay behind. `pocketside uninstall`
+> names exactly what it left.
+
+**First release is experimental.** It has only ever run on one Android phone with Android 17 and one Omarchy
+computer. Other phones, Android 14 to 16 on a real phone, Omarchy 4.5 and non-English phones or computers are
+untested. See [Known limits](docs/limits.md).
+
+**Everything in one release.** The first release contains the core and every option (lock card, app windows,
+camera, testing kit, Photos to PDF, small helpers, calls, internet, quick add, photo search, "What needs me?").
+Only the core works after setup; every option is off until you switch it on.
+
+**Status of this tree.** The core and all sixteen options (`lock`, `apps`, `camera`, `kit`, `paper`, `music`,
+`quiet`, `ring`, `dial`, `battery`, `folio`, `add`, `search`, `judge`, `calls`, `internet`) are implemented and
+tested. `phone/release.json` names the published phone archive, `pocketside-phone-0.1.0.zip` (485,488 bytes,
+SHA-256 `962abf41…b557df`), hosted in this repository's release `v0.1.0`.
+
+**Releases and updates.** `omarchy plugin update` clones and fast-forwards mutable upstream `HEAD`; it does not
+check a tag or signature. Read `git log` and the tags in the plugin folder before updating.
+
+## Requirements
+
+- **Omarchy 4.5 or newer.** Built and checked on 4.6.3; 4.5 is untested.
+- **Android 14 or newer**, tested on Android 17 only. The options `lock`, `apps`, `add` and `search` need
+  **Android 16 or newer** (see [docs/limits.md](docs/limits.md)).
+- **Tailscale on both devices**, signed in with the same account.
+- **scrcpy 5.0.1** is the tested version. Another version works, but setup and `pocketside check` say
+  "not tested with this version".
+- English texts only.
+
+Arch packages (the rest comes with Omarchy):
+
+`scrcpy`, `android-tools`, `openssl`, `avahi`, `wl-clipboard`, `tailscale` and `python`.
+
+If any are missing, setup shows the one command and installs nothing itself:
+
+```
+omarchy pkg add android-tools avahi openssl scrcpy tailscale wl-clipboard
+```
+
+Options that need extra programs list their packages in [docs/options.md](docs/options.md) and in the panel; they
+are only needed when you switch those options on. Nothing is installed by Pocketside without showing you the
+command first.
+
+## Install
+
+1. Install the packages above if needed and sign in to Tailscale here (`tailscale up`).
+2. Add the plugin:
+
+```
+omarchy plugin add https://github.com/harbor-initiative/omarchy-pocketside --enable
+```
+
+Omarchy warns that plugins run unsandboxed with your user permissions. Pocketside's core needs no administrator
+rights; only the optional `calls` and `internet` options put system files in place, and only when you run
+`sudo pocketside system calls` or `sudo pocketside system internet` yourself.
+
+After installing, the bar shows a phone with **Set up**. Click it (or run `pocketside setup`) to open setup in a
+terminal. The full guide is [docs/setup.md](docs/setup.md).
+
+The optional `calls` and `internet` options have extra steps after you switch them on: run `pocketside setup
+calls` or `pocketside setup internet`, then `sudo pocketside system calls` or `sudo pocketside system internet`
+yourself (`system internet` needs a terminal because first install prints the beacon secret once). Details are in
+[docs/options.md](docs/options.md) and [docs/setup.md](docs/setup.md).
+
+## First-run setup
+
+**This first release uses the terminal setup described below.** A computer-side graphical onboarding wizard with
+a QR code to download the phone app and help connect the phone is planned for the first minor update (0.2.0); it
+is not part of 0.1.0.
+
+Setup is one guided terminal session. It can be stopped with Ctrl+C (exit code 130) and run again; it only does
+what is still missing and never pairs a second phone silently.
+
+1. **Programs and Tailscale here.** It checks the packages and Tailscale. Missing packages are named with the one
+   `omarchy pkg add ...` command; setup waits for you and never installs them.
+2. **Pairing.** On the phone: Settings > About phone > Software information, tap Build number seven times; then
+   Settings > Developer options, turn on Wireless debugging, tap the words Wireless debugging, then **Pair device
+   with pairing code**. Leave that page open. Setup finds the phone on the local network, shows the address, serial
+   and model it announces, asks you to check it is your phone, and asks for the six digits the phone shows. The
+   announced identity is not cryptographically verified; the six-digit code from the phone screen, checked by
+   `adb`'s SPAKE2 pairing, is the out-of-band check, so pair only on a network you trust. A paired computer has
+   full control of the phone.
+3. **Tailscale on the phone.** Setup checks it and says what to do if it is missing or signed in to another
+   account. It never turns it on for you.
+4. **What may it do?** All eight core switches start **off** (and every option too; options are switched on later
+   in the panel or with `pocketside option`). Setup lists the eight switches with one sentence each; type the
+   numbers to turn on, or press Enter to leave them all off.
+5. **The alerts app.** One question asks for the phone app and all its rights together, with their reasons. Type
+   `n` to leave it out: the phone's screen still works, but alerts and sharing from the phone do not. You can add
+   it later with `pocketside setup app`. The app is signed with a key made on this computer.
+6. **Keys, service and desktop.** Setup makes this computer's key and TLS certificate, the signing key for the app,
+   the installed copy under `~/.local/share/pocketside/`, the `~/.local/bin/pocketside` command, the systemd user
+   service, the window rules file under `~/.local/state/omarchy/toggles/hypr/`, and the desktop entry and icon.
+   It copies the helper and signed app to the phone, starts the helper, waits for the link, installs and grants the
+   app's rights, and finishes with `pocketside check`.
+
+Where codes and permissions come from:
+
+- The **pairing code** is shown by Android on the phone's *Pair device with pairing code* page. The address, serial
+  and model shown before it are the phone's own announcements on the local network (not verified); the code is
+  checked by `adb`'s SPAKE2 pairing. Later connections compare the phone's answer with the announced serial, not
+  with a pinned identity.
+- The **app rights** are granted by setup over adb after the app is installed: notification listener, no battery
+  limit, its own notifications, and login-code access only when the `codes` switch is on (Android 15+). Switching
+  `codes` on/off grants or revokes that login-code right at runtime through `pocketside setup rights --auto`. On
+  Android 14 and lower the right does not exist: the app still sends notification text to your own computer and
+  the service drops code-like text on arrival. A refused right does not stop setup; it is named with the taps that
+  give it.
+- The phone must be unlocked during setup for its app rights to be given. The computer must be unlocked too.
+
+Re-run setup at any time with `pocketside setup` (or one step, e.g. `pocketside setup app`). It is safe to
+repeat. `pocketside setup --build` builds the phone part from source with a JDK and Android SDK you install
+yourself. Setup downloads the archive named in `phone/release.json` over https, checks its size and SHA-256 and
+its `SHA256SUMS`, and signs the app locally; update uses the same release file. The archive carries `bridge.dex`,
+`option-*.dex`, `app-unsigned.apk`, `LICENSE` and `SHA256SUMS`.
+
+## What each switch does
+
+All switches and options default to **off**; the screen, sound, alert pop-ups (no text while the computer is
+locked), sending files on request and "send this page" work after setup. Change any switch with `pocketside
+option NAME on|off`, or in the panel under **What may it do?** (the core switches can also be chosen in setup).
+`pocketside option` lists them all.
+
+### Core switches
+
+| Switch | Default | What it does |
+|---|---|---|
+| `clipboard` | off | Text you copy goes to the other device by itself, both ways. Any program here can read it. |
+| `codes` | off | Login codes that reach your phone show here too. Off hides the words of an alert that looks like one. |
+| `replies` | off | You can answer alerts from this computer. Any program here can send such an answer. |
+| `photos` | off | The newest photos of your phone show here, so you can send or copy them. |
+| `save` | off | Files you share from your phone are saved here by themselves, without asking. |
+| `links` | off | Links you share from your phone open here by themselves. |
+| `keys` | off | Keyboard shortcuts for the phone's window: Super and Ctrl with a number or a letter. |
+| `dock` | off | Your phone gets its own icon in the dock. |
+
+### Options
+
+Every option is off until switched on. Each is a separate part; a fault in one does not stop the others. Detailed
+requirements, commands and limits are in [docs/options.md](docs/options.md).
+
+| Option | What it does |
+|---|---|
+| `lock` | Type your phone's PIN on this computer to unlock it. One try, never kept. Android 16+. |
+| `apps` | A click on an alert opens that app in a window here. Android 16+. |
+| `camera` | Use the phone's camera as a camera of this computer. |
+| `kit` | Testing kit for your own app builds: installs after you confirm, app logs, dark mode, big text, local web pages. |
+| `paper` | Choose photos of pages and make one searchable PDF, read on this computer in a closed box. |
+| `music` | The phone's music in this computer's media controls. |
+| `quiet` | While Do Not Disturb is on here, your phone goes quiet too. Calls won't ring. |
+| `ring` | Make the phone ring loudly for 30 seconds ("find my phone"). |
+| `dial` | A number you click here can be put into the phone's dialler. Asks first; you still press call on the phone. |
+| `battery` | Battery low or full notices, and "you left your phone" when NetworkManager sees you left its network. |
+| `folio` | Adds "Send to Phone" to Folio's file manager menu. |
+| `add` | Add a reminder, timer, alarm, event or note to the phone by typing one line here. Samsung One UI's stock apps, Android 16+. |
+| `search` | Search the phone's Gallery photos by what is in them. The phone's Gallery app, Android 16+. |
+| `judge` | "What needs me?": marks alerts that may need you using a model on the phone. Can be wrong. Model fetched by you. |
+| `calls` | Show who is calling and decline or hang up from here. Answering and call sound stay on the phone. Needs system files (undone with `sudo pocketside system calls --undo`). |
+| `internet` | Use the phone's hotspot on this computer when there is no network. Needs Tailscale and system files (undone with `sudo pocketside system internet --undo`; system internet needs a terminal). |
+
+## Settings
+
+Settings live in `~/.config/pocketside/settings.json` (mode 600), normally changed with the panel or commands.
+Unknown keys are kept; a wrong value counts as the default. A missing file is all defaults.
+
+| Setting | Default | Values | How to change |
+|---|---|---|---|
+| `port` | `47561` | 1024-65535 | Edit by hand, then run `pocketside setup` (the link binds only on the tailnet address). |
+| `size` | `auto` | `auto`, `small`, `large` | Panel (Size) or `pocketside set size VALUE` |
+| `quality` | `medium` | `low`, `medium`, `high` | Panel (Quality) or `pocketside set quality VALUE` |
+| `folders.photos` | `null` | absolute path or null | `pocketside set photos-folder PATH`; null uses your Pictures folder, with a "From phone" folder inside |
+| `folders.files` | `null` | absolute path or null | `pocketside set files-folder PATH`; null uses your Downloads folder, with a "From phone" inside |
+| `alerts` | `true` | `true` or `false` | Set to `false` when you leave the alerts app out at setup; `pocketside setup app` sets it back to `true` |
+| `on.<name>` | all `false` | `true` or `false` | `pocketside option NAME on\|off`, the panel, or setup (setup offers the core switches) |
+
+Other useful commands: `pocketside status`, `pocketside check`, `pocketside report`, `pocketside log`,
+`pocketside reconnect`, `pocketside start`, `pocketside update`, `pocketside uninstall`, `pocketside setup
+calls`, `pocketside setup internet`, `pocketside model get|put [DIR]|remove`, and `pocketside system` (with no
+name it only lists its files; `sudo pocketside system NAME` installs them and `sudo pocketside system NAME
+--undo` takes them back, with NAME `calls` or `internet`). Any program running as your user can run these
+commands; see [docs/security.md](docs/security.md).
+
+## Privacy and security
+
+- **No analytics, telemetry or cloud.** There is no server of ours. Data stays on this computer and on your phone.
+  The optional `internet` option makes reachability checks to Google's connectivity-check URL and Cloudflare's
+  trace service (see [docs/privacy.md](docs/privacy.md)); nothing else leaves your devices.
+- **The link stays on your tailnet.** The service listens only on this computer's own Tailscale address, with
+  TLS 1.3 and pinned certificates made on the two devices. The phone dials in. Port 47561 by default.
+- **Off until chosen:** clipboard, login codes, replies, photos, saving shared files by themselves, opening shared
+  links, keyboard shortcuts, the dock icon and every option.
+- **Alerts** are read by the phone app and sent over the link to this computer. While this computer is locked, no
+  alert title or text is shown. With `codes` off, on Android 15+ the app's sensitive-notifications right is revoked
+  so it cannot read code text; on Android 14 and lower the phone still sends notification text to your own
+  computer first and the computer drops the title and text of an alert that looks like a login code when it
+  arrives. Switching `codes` applies the right at runtime through `pocketside setup rights --auto`.
+- **Bug reports:** `pocketside report` prints only versions, tool versions, phone model, Android API level, which
+  switches are on, counts and log lines that match fixed forms. It never includes alert text, names, numbers,
+  addresses, paths, serials or certificates. It is printed, never sent.
+- **Model and options:** the `judge` model (2.8 GB) and nine programs are fetched by you and checked against the
+  12 pinned entries (including `LICENSE` and `Apache-2.0.txt`) in `phone/model.json`; `model get` only checks and
+  the product downloads nothing. Alert text goes only to the phone's local model; marks are guesses and cause no
+  action. Quick-add lines and search words stay in memory, never in the log, state or file names. Caller
+  name/number is hidden while locked and never logged; internet names/keys/addresses stay out of state and logs.
+- **Not kept out:** any program running as your user on this computer can use every Pocketside command and read
+  its runtime state, keys and settings; with `replies`, `lock`, `kit`, `camera`, `add`, `search`, `judge`, `calls` or
+  `internet` on, it can use those too. Shell access on the phone means full trust of the phone side. Rooted or
+  modified phones, Android and vendor firmware bugs, Tailscale, scrcpy, physical access to unlocked devices, and
+  other apps on the phone are outside the threat model.
+- **Root:** the core needs none. `calls` and `internet` have system files installed only by `sudo pocketside
+  system calls` / `sudo pocketside system internet` (internet needs a terminal). Every source is checked against
+  `system/SHA256SUMS`, each fixed file has a named mode and is recorded as kind `root` before placement, and
+  `sudo pocketside system NAME --undo` removes exactly those files (a changed file is left and named). The
+  checksum list lives in your own plugin tree, so use a copy you trust; uninstall asks you to undo the files first.
+
+Read more: [docs/privacy.md](docs/privacy.md), [docs/security.md](docs/security.md), and [docs/limits.md](docs/limits.md).
+
+## Known limits
+
+The full list is in [docs/limits.md](docs/limits.md). In short:
+
+- Only ever run on one Android phone with Android 17; other phones, Android 14-16 on a real phone, Omarchy 4.5,
+  other languages and a home folder with non-ASCII names are untested.
+- Login-code detection misses about 8% of codes and wrongly takes about 2%; see the examples in
+  [docs/limits.md](docs/limits.md).
+- `lock` and `apps` need Android 16 or newer; `add` and `search` need the phone's stock apps and Android 16 or newer.
+- The camera does not work over the phone's hotspot; it needs the phone and computer on the same Wi-Fi. It ends
+  if nothing uses its picture for 2 minutes or after 2 hours.
+- Pairing needs a trusted network: the address, serial and model shown before the six digits are announced on the
+  local network, not verified; the six-digit code is the check. A paired computer has full control of the phone.
+- Copying text while the phone is disconnected is not queued and sent later.
+- Alert text reaches this computer before the login-code filter drops it only on Android 14 and lower (or where
+  the sensitive-notifications right is not granted); on Android 15+ switching `codes` off revokes that right.
+- While the computer is locked the bar's controls do not act; the `ring` command still works, but its bar tile
+  and menu row cannot be used until unlock.
+- A full disk is untested for setup, update and uninstall.
+- `judge` needs a 2.8 GB model and nine programs fetched by you with pinned checksums, and all 12 pinned files
+  in the local model folder (including `LICENSE` and `Apache-2.0.txt`); `model get` only checks local files and
+  the product downloads nothing. The model payload names on the phone and the local pinned files are swept at
+  uninstall (unknown files stay); files you fetched elsewhere stay.
+- Calls need Bluetooth hands-free and PipeWire Telephony; answering and call sound stay on the phone. Calls show
+  through Do Not Disturb; the `quiet` option's lease is not changed by calls. Switching `calls` off leaves the
+  phone blocked in BlueZ until switched on or `sudo pocketside system calls --undo`. The card lasts 30 s; the
+  guard's locked lease lasts 90 s; the WirePlumber path/version was not verified on the installed system.
+- Internet needs Tailscale, NetworkManager, UFW (or the route stays off), root system files and a phone that has
+  shared a network at least once. `sudo pocketside system internet` needs a terminal and prints the beacon SSID
+  and password once; a phone that has never shared a network must join that beacon by hand. Bluetooth-only is a
+  slow last try sharing the calls lease (90 s locked); helper idles off after 150 s unseen / 180 s used; month
+  bytes count only on the hotspot; no IPv6 promise.
+- `quiet`'s first-time card and its no-access card last the core pop-up default of 8 s.
+- The phone part comes from the archive named in `phone/release.json`; `pocketside setup --build` builds the same
+  archive locally (needs a JDK and Android SDK you install) and compares it with the release.
+
+## Troubleshooting
+
+- **`pocketside check`** checks every link of the chain from both ends: programs, scrcpy version, Tailscale here,
+  keys, service, phone seen, helper, app, rights and screen. The first line that is wrong says what to do.
+- **`pocketside report`** prints the bug-report text described above. Paste it into a GitHub issue; it is never
+  sent anywhere.
+- **`pocketside log`** shows the last 40 log lines. Logs hold fixed words, counts and times only, no alert text.
+- **`pocketside status`** says whether the phone is connected and the battery level.
+- **The bar says "Finish the update"** after `omarchy plugin update`: run `pocketside update` in a terminal. The
+  bar keeps the old code until restarted; `pocketside update` ends with `omarchy restart shell`.
+- **After a phone restart**, the screen needs Wireless debugging on, the same Wi-Fi as before and the computer
+  unlocked once. Alerts come back without that.
+- **The phone's app was left out** at setup: the panel says alerts are left out. Run `pocketside setup app`.
+- **The service isn't running**: `pocketside start`; if the plugin folder was removed on purpose, finish with
+  `pocketside uninstall`.
+- **The plugin folder was removed while the service runs**: it shows "The plugin folder is gone; run pocketside
+  uninstall to finish." and deletes nothing; run `~/.local/bin/pocketside uninstall`.
+
+## Update
+
+- `omarchy plugin update harbor-initiative.pocketside` updates only the files in the plugin folder. The bar keeps
+  its old code until restarted; the service keeps its old code until you run `pocketside update`. `pocketside
+  update` installs the new copy under `~/.local/share/pocketside/versions/`, updates the helper and app on the
+  phone when needed, restarts the service, and ends with `omarchy restart shell`. It waits while a file, a stream
+  or a call is running, and puts the old files back on both sides if the new copy does not come up within 30 s.
+  It uses the released phone part named in `phone/release.json`; if the release file is absent or names no
+  archive it stops with the not-released sentence and changes nothing.
+- A new plugin with an old service shows "Finish the update"; an old plugin with a new service shows "Update the
+  plugin". The protocol number must match for the link to work; a same protocol number with a new version works
+  and offers the update calmly.
+- `omarchy plugin update` follows mutable `HEAD`; it does not check tags or signatures. Release tags mark finished
+  releases; read `git log` and tags in the plugin folder before updating.
+
+## Uninstall
+
+From the plugin folder (`~/.config/omarchy/plugins/harbor-initiative.pocketside`):
+
+```
+pocketside uninstall
+omarchy plugin remove harbor-initiative.pocketside
+```
+
+`pocketside uninstall` asks you once, stops the service, and walks the list setup wrote (`placed.json`) backwards:
+it removes the program link, installed copies, keys, settings, unit, desktop entry, icon, dock pin, window rules
+file, the local model copy's pinned files, option memories and runtime files, the app on the phone (only if it is
+signed with this computer's key), the app's rights, this computer's pairing on the phone (only on exactly one
+match), and Pocketside's files on the phone by closed lists (leaving unknown files and subfolders named). Files
+waiting in the cache (`held/`) are named first ("save" or "drop"). Files you sent or saved from the phone stay in
+their "From phone" folders, and it says so.
+
+If the phone is not in reach, it says so and leaves the phone items listed, keeping the minimal computer state
+needed for a second run. It also prints the by-hand steps: Settings > Apps > Pocketside > Uninstall; Developer
+options > Wireless debugging > Paired devices, remove this computer; then turn off Wireless debugging/Developer
+options and Tailscale on the phone yourself. Full details and the closed list of what may be left are in
+[docs/uninstall.md](docs/uninstall.md).
+
+If `calls` or `internet` system files are recorded, uninstall stops, names the files and that you must take them
+out first with `sudo pocketside system calls --undo` or `sudo pocketside system internet --undo`; it removes
+nothing until they are gone.
+
+## Licence
+
+Pocketside is under **MIT + No Capture License (MITNC-1.1)**, `SPDX-License-Identifier: LicenseRef-MITNC-1.1`
+(<https://github.com/the-shop/mitnc>). It is **not** an OSI open-source licence: commercial use is allowed, but
+the licence reserves text and data mining and gives no rights to parties excluded as described there. The full
+text is in [LICENSE](LICENSE).
+
+- Publisher: **HARBOR Initiative**.
+- GitHub's own terms allow GitHub and its affiliates to train AI on public repositories; the licence cannot change
+  that.
+- Third-party components and notices: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## Development
+
+Tests run sealed (no network, no real phone or desktop). Quick tests:
+
+```
+python3 -I -B tests/run --quick
+```
+
+The full suite needs the local build environment (JDK, Android SDK) and some tests need a hidden desktop or
+session bus; `.github/workflows/test.yml` runs only the quick sealed tests. See [CONTRIBUTING.md](CONTRIBUTING.md),
+[SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md) and [docs/protocol.md](docs/protocol.md).

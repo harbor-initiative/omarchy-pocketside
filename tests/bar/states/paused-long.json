@@ -1,0 +1,7 @@
+{
+  "name": "paused-long",
+  "base": "many-alerts",
+  "state": {
+    "paused_until": "resume"
+  }
+}

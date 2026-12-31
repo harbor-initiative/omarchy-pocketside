@@ -1,0 +1,7 @@
+{
+  "name": "time-ahead",
+  "base": "connected-empty",
+  "knobs": {
+    "age": -2592000
+  }
+}

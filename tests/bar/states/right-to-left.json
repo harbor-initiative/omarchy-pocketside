@@ -1,0 +1,48 @@
+{
+  "name": "right-to-left",
+  "base": "photos",
+  "knobs": {
+    "language": "ar"
+  },
+  "state": {
+    "alerts": [
+      {
+        "id": "a1",
+        "pkg": "example.mail",
+        "app": "Mail",
+        "title": "Sam",
+        "text": "Lunch?",
+        "when": 1799999940,
+        "seen": "s1",
+        "code": false,
+        "reply": true,
+        "clear": true,
+        "open": true,
+        "status": null,
+        "sent": 0,
+        "tried": 0,
+        "refused": null,
+        "icon": ""
+      },
+      {
+        "id": "a2",
+        "pkg": "example.mail",
+        "app": "Mail",
+        "title": "A login code from Mail",
+        "text": "A login code from Mail",
+        "when": 1799999940,
+        "seen": "s2",
+        "code": true,
+        "reply": false,
+        "clear": true,
+        "open": true,
+        "status": null,
+        "sent": 0,
+        "tried": 0,
+        "refused": null,
+        "icon": ""
+      }
+    ],
+    "unread": 2
+  }
+}

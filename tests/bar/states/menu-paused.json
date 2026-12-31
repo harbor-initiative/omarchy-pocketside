@@ -1,0 +1,7 @@
+{
+  "name": "menu-paused",
+  "base": "menu",
+  "state": {
+    "paused_until": "resume"
+  }
+}

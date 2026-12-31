@@ -1,0 +1,16 @@
+{
+  "name": "sound-not-ready",
+  "base": "connected-empty",
+  "state": {
+    "ready": [
+      "screen",
+      "alerts",
+      "pause",
+      "send",
+      "page",
+      "clipboard",
+      "photos",
+      "replies"
+    ]
+  }
+}

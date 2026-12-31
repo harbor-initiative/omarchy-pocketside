@@ -1,0 +1,5 @@
+{ "name": "camera", "title": "Use the phone as a camera",
+  "says": "The phone's camera streams to this computer while you switch it on. The phone and this computer show a notice. It goes on when the phone is carried away, until you stop it.",
+  "phone": true, "app": true, "needs": [], "programs": ["gcc", "pkg-config", "bwrap"],
+  "packages": ["gcc", "pkgconf", "pipewire", "ffmpeg", "libva", "bubblewrap"],
+  "android": [34, 37], "root": false, "bar": ["Tile", "Row", "Page", "Window"], "tested": "" }

@@ -1,0 +1,7 @@
+{
+  "name": "keys-page",
+  "base": "connected-empty",
+  "knobs": {
+    "page": "keys"
+  }
+}

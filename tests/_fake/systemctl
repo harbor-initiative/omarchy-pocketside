@@ -1,0 +1,16 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""Stands in for systemctl: records the call and succeeds. A test reads what the service asked of systemd."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _record  # noqa: E402
+
+_record.record("systemctl")
+if os.environ.get("FAKE_SYSTEMCTL_FAIL"):
+    sys.exit(1)
+if os.environ.get("FAKE_SYSTEMCTL_SLOW") and "start" in sys.argv and "--no-block" not in sys.argv:    # a blocking start waits for the unit
+    import time
+    time.sleep(float(os.environ["FAKE_SYSTEMCTL_SLOW"]))

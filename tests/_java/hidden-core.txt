@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+# The classes and members of the core that android.jar does not have, as tests/_java/hidden.py lists them:
+# the descriptor of each line only. A change here is a change of the phone's requirements.
+C Landroid/app/ContentProviderHolder;
+C Landroid/app/IActivityManager;
+C Landroid/app/IActivityManager$Stub;
+C Landroid/app/trust/ITrustManager;
+C Landroid/app/trust/ITrustManager$Stub;
+C Landroid/content/IClipboard;
+C Landroid/content/IClipboard$Stub;
+C Landroid/content/IContentProvider;
+C Landroid/content/IOnPrimaryClipChangedListener;
+C Landroid/content/IOnPrimaryClipChangedListener$Stub;
+C Landroid/debug/FingerprintAndPairDevice;
+C Landroid/debug/IAdbManager;
+C Landroid/debug/IAdbManager$Stub;
+C Landroid/os/ICancellationSignal;
+C Landroid/os/IPowerManager;
+C Landroid/os/IPowerManager$Stub;
+C Landroid/os/ServiceManager;
+C Landroid/os/SystemProperties;
+C Landroid/view/IWindowManager;
+C Landroid/view/IWindowManager$Stub;
+C Lcom/android/internal/policy/IKeyguardLockedStateListener;
+C Lcom/android/internal/policy/IKeyguardLockedStateListener$Stub;
+F Landroid/app/ContentProviderHolder;->provider:Landroid/content/IContentProvider;
+M Landroid/app/IActivityManager;->getContentProviderExternal(Ljava/lang/String;ILandroid/os/IBinder;Ljava/lang/String;)Landroid/app/ContentProviderHolder;
+M Landroid/app/IActivityManager$Stub;->asInterface(Landroid/os/IBinder;)Landroid/app/IActivityManager;
+M Landroid/app/trust/ITrustManager;->isDeviceLocked(II)Z
+M Landroid/app/trust/ITrustManager;->isDeviceSecure(II)Z
+M Landroid/app/trust/ITrustManager$Stub;->asInterface(Landroid/os/IBinder;)Landroid/app/trust/ITrustManager;
+M Landroid/content/IClipboard;->addPrimaryClipChangedListener(Landroid/content/IOnPrimaryClipChangedListener;Ljava/lang/String;Ljava/lang/String;II)V
+M Landroid/content/IClipboard;->getPrimaryClip(Ljava/lang/String;Ljava/lang/String;II)Landroid/content/ClipData;
+M Landroid/content/IClipboard;->setPrimaryClip(Landroid/content/ClipData;Ljava/lang/String;Ljava/lang/String;II)V
+M Landroid/content/IClipboard$Stub;->asInterface(Landroid/os/IBinder;)Landroid/content/IClipboard;
+M Landroid/content/IContentProvider;->asBinder()Landroid/os/IBinder;
+M Landroid/content/IContentProvider;->call(Landroid/content/AttributionSource;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/os/Bundle;)Landroid/os/Bundle;
+M Landroid/content/IContentProvider;->openFile(Landroid/content/AttributionSource;Landroid/net/Uri;Ljava/lang/String;Landroid/os/ICancellationSignal;)Landroid/os/ParcelFileDescriptor;
+M Landroid/content/IContentProvider;->openTypedAssetFile(Landroid/content/AttributionSource;Landroid/net/Uri;Ljava/lang/String;Landroid/os/Bundle;Landroid/os/ICancellationSignal;)Landroid/content/res/AssetFileDescriptor;
+M Landroid/content/IContentProvider;->query(Landroid/content/AttributionSource;Landroid/net/Uri;[Ljava/lang/String;Landroid/os/Bundle;Landroid/os/ICancellationSignal;)Landroid/database/Cursor;
+K Landroid/content/IOnPrimaryClipChangedListener$Stub;-><init>()V
+F Landroid/debug/FingerprintAndPairDevice;->keyFingerprint:Ljava/lang/String;
+M Landroid/debug/IAdbManager;->getPairedDevices()[Landroid/debug/FingerprintAndPairDevice;
+M Landroid/debug/IAdbManager;->unpairDevice(Ljava/lang/String;)V
+M Landroid/debug/IAdbManager$Stub;->asInterface(Landroid/os/IBinder;)Landroid/debug/IAdbManager;
+M Landroid/os/IPowerManager;->releaseWakeLock(Landroid/os/IBinder;I)V
+M Landroid/os/IPowerManager$Stub;->asInterface(Landroid/os/IBinder;)Landroid/os/IPowerManager;
+M Landroid/os/ServiceManager;->getService(Ljava/lang/String;)Landroid/os/IBinder;
+M Landroid/os/SystemProperties;->get(Ljava/lang/String;)?
+M Landroid/view/IWindowManager;->addKeyguardLockedStateListener(Lcom/android/internal/policy/IKeyguardLockedStateListener;)V
+M Landroid/view/IWindowManager;->isKeyguardLocked()Z
+M Landroid/view/IWindowManager$Stub;->asInterface(Landroid/os/IBinder;)Landroid/view/IWindowManager;
+K Lcom/android/internal/policy/IKeyguardLockedStateListener$Stub;-><init>()V

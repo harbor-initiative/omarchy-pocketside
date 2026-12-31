@@ -1,0 +1,620 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+"""The phone on this computer.
+
+  status                               check                 report                 log                 help
+  say                                  (one sentence on standard input, shown as a pop-up; the bar uses this)
+  serve                                (the unit's own command: runs the service here)
+  setup [STEP] [--build]               update                uninstall [--yes]      system [NAME] [--undo]
+  model get | put [DIR] | remove       (the model for "What needs me?", from this computer's copy; a terminal)
+  add open | add closed | add undo | add          (the order: JSON on standard input)
+  search open | search close | search             (the word: one line on standard input)
+  judge | judge stop | judge clear                call ID show|answer-phone|decline|hangup|answer-here|mute|unmute
+  internet phone | wifi | cancel       internet-arm (internal: arm the phone's helper; no arguments)
+  option                               (all switches and options, with one sentence each)
+  option NAME on | off                 set size | quality VALUE      set photos-folder | files-folder PATH
+  screen toggle | open | close         sound on | off        reconnect              start
+  send [FILE...]                       cancel                photos refresh         photo get | fetch ID
+  photo grab                           page [-]              (the address: one line on standard input)
+  alert open | show | clear | copy ID [SEEN]                 alert reply ID [SEEN]  (text: one line on standard input)
+  alert code ID                        alerts clear [ID SEEN ...] | alerts pause 1h | tomorrow | always | N | resume
+  silence PKG on | off                 ask yes N | no N | open N | copy N         share folder N
+  locked yes | no                      (only the bar sends this)
+
+Exit 0 done or accepted, 1 failed with one sentence, 2 wrong use, 3 service not running.
+Words the user types never go on the command line: a reply, an address or a search word comes on standard input.
+"""
+import importlib
+import json
+import os
+import re
+import socket
+import sys
+import time
+
+# nothing is written beside the code: the bar reloads its plugins at every write in their folder
+sys.dont_write_bytecode = True
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+# `python3 -I` leaves this file's folder out; the service's own folder and setup/ (from the real path) come first
+sys.path[0:0] = [HERE, os.path.join(os.path.dirname(HERE), "setup")]
+
+import common  # noqa: E402
+import report  # noqa: E402
+import settings  # noqa: E402
+import version  # noqa: E402
+
+ID = re.compile(r"[A-Za-z0-9:._-]{1,128}")
+PKG = re.compile(r"(?=.{3,200}\Z)[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
+TOOLS = common.TOOLS
+MISSING = "That part of Pocketside isn't in this copy: its file in setup/ is missing."
+SCRCPY_TESTED = "5.0.1"
+
+
+def shape(a):
+    """Whether the arguments are one of the commands of the usage text."""
+    match a:
+        case ["status"] | ["check"] | ["report"] | ["log"] | ["help"] | ["start"] | ["reconnect"] | ["say"]:
+            return True
+        case ["unlock"] | ["unlock", "wake"]:
+            return True
+        case ["app", "close"]:
+            return True
+        case ["app", "open", i, *seen]:
+            return len(seen) <= 1 and ID.fullmatch(i) is not None and all(ID.fullmatch(x) for x in seen)
+        case ["add"] | ["add", ("open" | "closed" | "undo")]:
+            return True
+        case ["search"] | ["search", ("open" | "close")]:
+            return True
+        case ["judge"] | ["judge", ("stop" | "clear")]:
+            return True
+        case ["call", i, x]:
+            return re.fullmatch("[0-9a-f]{8}", i) is not None and x in (
+                "show", "answer-phone", "decline", "hangup", "answer-here", "mute", "unmute")
+        case ["internet", ("phone" | "wifi" | "cancel")]:
+            return True
+        case ["internet-arm"]:
+            return True
+        case ["model", ("get" | "remove")]:
+            return True
+        case ["model", "put"]:
+            return True
+        case ["model", "put", d]:
+            return 1 <= len(d) <= 4096
+        case ["camera"]:
+            return True
+        case ["camera", x]:
+            return x in ("on", "off", "told", "front", "back", "turn", "keep", "again-firefox", "again-chrome")
+        case ["apk", ("yes" | "no"), key]:
+            return re.fullmatch("[0-9a-f]{32}", key) is not None
+        case ["apk", ("open" | "forget"), p]:
+            return PKG.fullmatch(p) is not None
+        case ["look"] | ["look", "back"]:
+            return True
+        case ["look", ("dark" | "text"), ("on" | "off")]:
+            return True
+        case ["door", "stop"]:
+            return True
+        case ["door", port] | ["door", "stop", port]:
+            return re.fullmatch("[0-9]{1,5}", port) is not None
+        case ["applog"] | ["applog", "--pause"] | ["applog", "open"]:
+            return True
+        case ["applog", p] | ["applog", p, "--pause"] | ["applog", "open", p]:
+            return PKG.fullmatch(p) is not None
+        case ["paper", "pick", i]:
+            return ID.fullmatch(i) is not None
+        case ["paper", "clear"] | ["paper", "make"] | ["paper", "cancel"]:
+            return True
+        case ["media", x]:
+            return x in ("play", "pause", "next", "previous")
+        case ["ring", ("on" | "off")]:
+            return True
+        case ["dial", "number"]:
+            return True
+        case ["dial", "link", url]:
+            return 1 <= len(url) <= 200 and not any(c in url for c in "\r\n\u2028\u2029")
+        case ["dial", ("yes" | "no"), n]:
+            return re.fullmatch("[0-9]{1,9}", n) is not None
+        case ["setup"] | ["setup", "--build"] | ["setup", ("--build" | "--auto")]:
+            return True
+        case ["setup", step] | ["setup", step, "--build"]:
+            return re.fullmatch("[a-z]{1,20}", step) is not None
+        case ["update"]:
+            return True
+        case ["uninstall"] | ["uninstall", "--yes"]:
+            return True
+        case ["system"]:
+            return True
+        case ["system", name] | ["system", name, "--undo"]:
+            return name != "--undo" and re.fullmatch("[a-z-]{1,40}", name) is not None
+        case ["option"]:
+            return True
+        case ["option", n, ("on" | "off")]:
+            return n in settings.SWITCHES
+        case ["set", key, value]:
+            return key in ("size", "quality", "photos-folder", "files-folder") and len(value) <= 4096
+        case ["screen", ("toggle" | "open" | "close")] | ["sound", ("on" | "off")]:
+            return True
+        case ["send", *files]:
+            return all(len(f) <= 4096 for f in files)
+        case ["cancel"] | ["photos", "refresh"] | ["photo", "grab"]:
+            return True
+        case ["photo", ("get" | "fetch"), i]:
+            return ID.fullmatch(i) is not None
+        case ["page"] | ["page", "-"]:
+            return True
+        case ["alert", ("open" | "show" | "clear" | "copy" | "code"), i, *seen] | ["alert", "reply", i, *seen]:
+            return len(seen) <= 1 and ID.fullmatch(i) is not None and all(ID.fullmatch(x) for x in seen)
+        case ["alerts", "clear", *rows]:
+            return len(rows) % 2 == 0 and all(ID.fullmatch(x) for x in rows)
+        case ["alerts", "pause", x]:
+            return x in ("1h", "tomorrow", "always") or re.fullmatch(r"\d{9,11}", x) is not None
+        case ["alerts", "resume"]:
+            return True
+        case ["silence", p, ("on" | "off")]:
+            return PKG.fullmatch(p) is not None
+        case ["ask", ("yes" | "no" | "open" | "copy"), n] | ["share", "folder", n]:
+            return re.fullmatch(r"\d{1,9}", n) is not None
+        case ["locked", ("yes" | "no")]:
+            return True
+        case ["serve"]:                     # the unit's own command: the service runs in this process
+            return True
+    return False
+
+
+def ask(cmd, said=None):
+    """One command to the service, with what was typed on standard input: (exit code, sentence)."""
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(2)
+            s.connect(str(common.CTL))
+            s.sendall(json.dumps({"cmd": cmd, "input": said}, ensure_ascii=False).encode() + b"\n")
+            d = json.loads(s.makefile("rb").readline(65536))
+        return (0 if d["ok"] else 1), str(d["text"])
+    except (OSError, ValueError, KeyError):
+        return 3, "Pocketside isn't running."
+
+
+def typed_chars(limit):
+    """One line on standard input, at most `limit` characters: (text, "") or (None, why it is refused)."""
+    said, why = typed(limit * 4 + 2)
+    if said is None:
+        return None, why
+    if len(said) > limit:
+        return None, "That is too long."
+    return said, ""
+
+
+def typed_utf8(limit):
+    """One line on standard input, at most `limit` bytes as UTF-8: (text, "") or (None, why it is refused)."""
+    said, why = typed(limit + 1)
+    if said is None:
+        return None, why
+    if len(said.encode("utf-8")) > limit:
+        return None, "That is too long."
+    return said, ""
+
+
+def typed(limit=8002):
+    """The words the user typed, from standard input: one line, whole. (text, "") or (None, why it is refused)."""
+    import select
+    data = b""
+    # the end of the line ends the wait; what is already there besides it, or follows at once, is read too
+    while len(data) <= limit and (b"\n" not in data or select.select([0], [], [], 0.1)[0]):
+        try:
+            more = os.read(0, 65536)
+        except OSError:                          # standard input closed or not readable
+            return None, "No text came on standard input."
+        if not more:
+            break
+        data += more
+    line, _, rest = data.partition(b"\n")
+    text = line.removesuffix(b"\r").decode("utf-8", "replace")
+    if rest or any(c in text for c in "\r\u2028\u2029"):
+        return None, "That is more than one line. Nothing was sent."
+    if len(data) > limit:
+        return None, "That is too long."
+    return text, ""
+
+
+def handoff(module, *args, **kw):
+    """Run a function of a module in setup/, loaded only now. A missing one is one sentence, and nothing else."""
+    try:
+        mod = importlib.import_module(module)
+    except ModuleNotFoundError as e:
+        if e.name != module:
+            raise
+        print(MISSING)
+        return 1
+    return mod.run(*args, **kw)
+
+
+def handoff_main(module, args):
+    """Run a module's `main` in setup/, loaded only now; a missing one is one sentence and exit 1."""
+    try:
+        mod = importlib.import_module(module)
+    except ModuleNotFoundError as e:
+        if e.name != module:
+            raise
+        print(MISSING)
+        return 1
+    result = mod.main(list(args))
+    return 0 if result is None else (result if isinstance(result, int) else 1)
+
+
+def status():
+    st = common.read_state()
+    if not st or ask(["status"])[0] == 3:
+        print("Pocketside isn't running.")
+        return 3
+    p = st.get("phone") or {}
+    line = "Phone connected" if p.get("connected") else ((p.get("reason") or {}).get("text") or "Phone not connected.").rstrip(".")
+    if p.get("connected") and p.get("battery") is not None:
+        line += f", battery {p['battery']}%"
+    print(line + ".")
+    return 0
+
+
+def check():
+    """Each link of the chain, from the programs to the screen: the first one that is wrong says what to do."""
+    st = common.read_state() or {}
+    missing = [t for t in TOOLS if not shutil_which(t[0])]
+    rows = [
+        ("programs", not missing, f"Install what is missing with: {common.install_line(missing)}"),
+        ("scrcpy", scrcpy_version() == SCRCPY_TESTED, f"scrcpy {scrcpy_version()} is not tested with this version: the link is made for {SCRCPY_TESTED}."),
+        ("tailscale", bool(common.tailscale_ip()), "Tailscale is off here or has no address in the tailnet. Run: tailscale up"),
+        ("keys", common.set_up(), "Setup has not made the keys yet. Run: pocketside setup"),
+        ("service", bool(st), "Pocketside isn't running. Run: pocketside start"),
+        ("phone seen", bool((st.get("phone") or {}).get("connected")), "The phone isn't connected. Check that it is on, on the same Tailscale."),
+        ("helper", bool((st.get("phone") or {}).get("bridge")), "The phone's helper isn't running. Run: pocketside reconnect"),
+        ("app", bool((st.get("phone") or {}).get("app")), "The alerts app isn't connected. Open Pocketside on the phone."),
+        ("rights", not (st.get("needs") or {}).get("code"), (st.get("needs") or {}).get("text") or ""),
+        ("screen", not (st.get("screen") or {}).get("error"), ((st.get("screen") or {}).get("error") or {}).get("text", "")),
+    ]
+    wrong = False
+    for name, good, what in rows:
+        print(f"{name}: {'ok' if good else 'wrong'}")
+        if not good:
+            print(what)
+            wrong = True
+    return 1 if wrong else 0
+
+
+def shutil_which(name):
+    import shutil
+    return shutil.which(name)
+
+
+def scrcpy_version():
+    ok, text = common.out("scrcpy", "--version", t=5)
+    m = re.search(r"\d+\.\d+\.\d+", text) if ok else None
+    return m.group(0) if m else "unknown"
+
+
+def option_list():
+    """Each switch and option with one sentence, and whether it is on."""
+    on = settings.load()["on"]
+    from parts import read_option, option_names
+    for name in settings.CORE:
+        print(f"{name:<10} {'on ' if on.get(name) else 'off'}  {settings.CORE_SAYS[name]}")
+    for name in option_names():
+        try:
+            says = read_option(name).get("says", "")
+        except (OSError, ValueError):
+            says = "(its option.json cannot be read)"
+        print(f"{name:<10} {'on ' if on.get(name) else 'off'}  {says}")
+    return 0
+
+
+def send(files):
+    """Long lists go in parts, each line short enough for the command socket: counted in the bytes that each path takes
+    on the line, not in characters."""
+    paths = [os.path.abspath(f) for f in files]
+    batch, size = [], 0
+    for p in paths + [None]:
+        cost = 0 if p is None else len(json.dumps(p, ensure_ascii=False).encode()) + 2
+        if p is None or size + cost > 8000:
+            if batch:
+                code, text = ask(["send", *batch])
+                print(text)
+                if code:
+                    return code
+            batch, size = [], 0
+        if p is not None:
+            batch.append(p)
+            size += cost
+    return 0
+
+
+def log():
+    p = common.EVENTS
+    print("\n".join(p.read_text(errors="replace").splitlines()[-40:]) if p.exists() else "Nothing logged yet.")
+    return 0
+
+
+LEVELS = {"V": "2", "D": "36", "I": "32", "W": "33", "E": "31", "F": "1;31", "A": "1;31"}
+
+
+def log_line(line, colour):
+    """`logcat -v epoch` with the time as a clock, and in a terminal with the level's colour."""
+    m = re.match(r"\s*(\d{1,12})\.(\d{3})\s+(\d+)\s+(\d+) ([VDIWEFA]) (.*)", line, re.S)
+    if not m:
+        return line
+    clock = time.strftime("%H:%M:%S", time.localtime(int(m[1])))
+    text = f"{clock}.{m[2]} {m[5]} {m[6]}"
+    return f"\x1b[{LEVELS[m[5]]}m{text}\x1b[0m" if colour else text
+
+
+CAMERA_WHY = {"starting": "starting", "link": "the phone can't be reached", "taken": "another app on the phone has it"}
+
+
+def camera_line():
+    """What the phone's camera does now, in one line, from the service's state."""
+    try:
+        d = json.loads(common.STATE_FILE.read_text())
+    except (OSError, ValueError):
+        d = {}
+    if not d or ask(["status"])[0] == 3:
+        print("Pocketside isn't running.")
+        return 3
+    c = d.get("camera")
+    if not isinstance(c, dict):
+        print("The phone's camera can't be used now.")
+        return 1
+    if not c.get("on"):
+        print(f"off ({c.get('facing')})")
+        return 0
+    why = CAMERA_WHY.get(c.get("why"), "no picture")
+    print(f"on ({c.get('facing')}), " + ("picture" if c.get("live") else "dark: " + why)
+          + (", in use" if c.get("used") else ", nobody looks")
+          + (", asks: camera keep" if c.get("ask") else ""))
+    return 0
+
+
+def door(a):
+    """What came of `door PORT` stands in the state as `kit.said`."""
+    def said():
+        try:
+            d = json.loads(common.STATE_FILE.read_text())["kit"]["said"]
+            return (d["n"], d["port"], d["ok"] is True, str(d["text"])) if d else (0, 0, False, "")
+        except (OSError, ValueError, KeyError, TypeError):
+            return 0, 0, False, ""
+    before = said()[0]
+    code, text = ask(a)
+    if code or text:
+        print(text)
+        return code
+    end = time.monotonic() + 45
+    while time.monotonic() < end:
+        n, port, ok, text = said()
+        if n != before and port == int(a[1]):
+            print(text)
+            return 0 if ok else 1
+        time.sleep(0.1)
+    print("No answer. Try again.")
+    return 1
+
+
+def applog(a):
+    """With --pause, in a terminal of its own: it stays open until Enter, so that the last lines can be read."""
+    pause = a[-1] == "--pause"
+    code, stopped = follow(a[:-1] if pause else a)
+    if pause and not stopped:
+        try:
+            input("\nPress Enter to close.")
+        except (EOFError, KeyboardInterrupt):
+            pass
+    return code
+
+
+def follow(a):
+    """The one command that stays: the service sends the app's log until one side ends it."""
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(20)
+            s.connect(str(common.CTL))
+            s.sendall(json.dumps({"cmd": a}).encode() + b"\n")
+            f = s.makefile("r", encoding="utf-8", errors="replace", newline="\n")
+            d = json.loads(f.readline(65536))
+            print(d["text"], flush=True)
+            if not d["ok"]:
+                return 1, False
+            s.settimeout(None)
+            colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+            for line in f:
+                print(log_line(line.rstrip("\n"), colour), flush=True)
+        return 0, False
+    except KeyboardInterrupt:
+        print()
+        return 0, True
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+        return 0, True
+    except (OSError, ValueError, KeyError):
+        print("Pocketside isn't running.")
+        return 3, False
+
+
+def start():
+    common.out("systemctl", "--user", "reset-failed", "pocketside")
+    ok, _ = common.out("systemctl", "--user", "start", "--no-block", "pocketside", t=5)
+    if not ok:
+        print("Pocketside couldn't start. Run the install script again.")
+        return 1
+    if not common.tailscale_ip():          # this does not turn Tailscale on: it says what to run
+        print("Pocketside started, but Tailscale is off on this computer. Turn it on with: tailscale up")
+        return 1
+    print("Pocketside started.")
+    return 0
+
+
+def internet_arm():
+    """Internal setup-side command: push the internet helper to the phone, then keep the new key in the 600 memory."""
+    import phone as phone_mod
+    folder = common.APP.parent / "options" / "internet" / "phone"
+    scripts = {}
+    for name in ("svc.sh", "h.sh", "hs.sh"):
+        try:
+            scripts[name] = (folder / name).read_text()
+        except OSError:
+            print("The internet option's helper files are missing.")
+            return 1
+    serial = (common.phone_json() or {}).get("serial")
+    if not isinstance(serial, str) or not serial:
+        print("This computer isn't set up for a phone yet.")
+        return 1
+    try:
+        with phone_mod.Phone(serial) as phone:
+            phone.connect()
+            ok, text, key = phone_mod.internet_arm(phone, scripts, print)
+    except phone_mod.Refused as e:
+        print(e.text)
+        return 1
+    except (OSError, ValueError):
+        print("Couldn't arm the internet helper on your phone.")
+        return 1
+    if text:
+        print(text)
+    if not ok or not isinstance(key, str) or re.fullmatch("[0-9a-f]{64}", key) is None:
+        return 1
+    path = common.STATE / "internet.json"
+    try:
+        d = json.loads(path.read_text())
+        if not isinstance(d, dict):
+            d = {}
+    except (OSError, ValueError):
+        d = {}
+    d["key"] = key
+    try:
+        common.private_dir(common.STATE)
+        common.write_file(path, json.dumps(d))
+    except OSError:
+        print("Couldn't save the internet helper's key.")
+        return 1
+    return 0
+
+
+def setup(a, flags):
+    """`setup`, with the flags the service's own child runs it with; the last line gives `code=...`."""
+    step = next((x for x in a[1:] if not x.startswith("--")), None)
+    try:
+        code = handoff("setup", step, build="--build" in a, auto="--auto" in flags)
+    except ImportError:
+        code = "failed"
+    if code == 1:                   # handoff's answer for a missing part of setup
+        code = "failed"
+    if flags:                       # the service reads the code back from the last line
+        print(f"code={code}")
+    if code == "interrupted":
+        return 130
+    return 1 if code else 0
+
+
+def main(a):
+    flags = [x for x in a if x == "--auto"] if a[:1] == ["setup"] else []
+    a = [x for x in a if x not in flags]
+    if not shape(a):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    match a:
+        case ["help"]:
+            print(__doc__.strip())
+            return 0
+        case ["serve"]:
+            import service
+            return service.main()
+        case ["status"]:
+            return status()
+        case ["check"]:
+            return check()
+        case ["report"]:
+            st = common.read_state()
+            print(report.text(st, common.EVENTS.read_text(errors="replace").splitlines()
+                              if common.EVENTS.exists() else []), end="")
+            return 0
+        case ["log"]:
+            return log()
+        case ["start"]:
+            return start()
+        case ["setup", *_]:
+            return setup(a, flags)
+        case ["update"]:
+            return handoff("update")
+        case ["uninstall", *rest]:
+            return handoff("uninstall", yes="--yes" in rest)
+        case ["system", *rest]:
+            undo = "--undo" in rest
+            name = next((x for x in rest if x != "--undo"), None)
+            if name == "internet" and not sys.stdin.isatty():
+                print("Run it in a terminal: sudo pocketside system internet")
+                return 2
+            if name is not None and os.geteuid() != 0:
+                print(f"Run it with sudo: sudo pocketside system {name}")
+                return 2
+            return handoff("system", *([name] if name is not None else []), undo=undo)
+        case ["model", *rest]:
+            if not sys.stdin.isatty():
+                print("Run it in a terminal: pocketside model " + " ".join(rest))
+                return 2
+            return handoff_main("model", rest)
+        case ["internet-arm"]:
+            return internet_arm()
+        case ["option"]:
+            return option_list()
+        case ["send", *files] if files:
+            return send(files)
+        case ["camera"]:
+            return camera_line()
+        case ["door", *_] if a[1] != "stop":
+            return door(a)
+        case ["applog", *_] if a[1:2] != ["open"]:
+            return applog(a)
+    said = None
+    if a[:2] == ["page", "-"]:                  # the address is never an argument: it comes on standard input
+        said, why = typed(8000)
+        a = ["page"]
+        if said is None:
+            print(why)
+            return 1
+    elif a == ["say"]:                          # a sentence for a pop-up: standard input, never an argument
+        said, why = typed(12000)
+        if said is None:
+            print(why)
+            return 1
+    elif a[:2] == ["alert", "reply"]:
+        said, why = typed()
+        if said is None:
+            print(why)
+            return 1
+    elif a == ["unlock"]:
+        said, why = typed_chars(128)
+        if said is None:
+            print(why)
+            return 1
+    elif a == ["dial", "number"]:
+        said, why = typed_chars(200)
+        if said is None:
+            print(why)
+            return 1
+    elif a[:2] == ["dial", "link"]:
+        said = a[2]
+        a = ["dial", "number"]
+    elif a == ["add"]:
+        said, why = typed_utf8(12000)
+        if said is None:
+            print(why)
+            return 1
+    elif a == ["search"]:
+        said, why = typed_chars(60)
+        if said is None:
+            print(why)
+            return 1
+    code, text = ask(a, said)
+    if text:
+        print(text)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:] or ["status"]))

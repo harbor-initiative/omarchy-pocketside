@@ -1,0 +1,8 @@
+{
+  "name": "menu-stopped",
+  "base": "not-running",
+  "knobs": {
+    "part": "menu",
+    "startLimit": 0
+  }
+}

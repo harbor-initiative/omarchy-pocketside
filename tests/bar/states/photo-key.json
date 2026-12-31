@@ -1,0 +1,6 @@
+{
+  "name": "photo-key",
+  "base": "photos",
+  "knobs": { "part": "panel" },
+  "state": { "ready": ["screen", "sound", "alerts", "pause", "send", "page", "clipboard", "photos", "replies", "mark"] }
+}

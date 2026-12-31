@@ -1,0 +1,1 @@
+{"folio":1,"actions":[{"id":"send","label":"Send to Phone","files":true,"command":["./send"],"busy":"Sending %1 to your phone…"}]}
