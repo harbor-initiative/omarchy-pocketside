@@ -54,14 +54,22 @@ ip_out.write_text(
     "7: eth1    inet 10.0.0.5/24 scope global eth1\n"
     "8: wlan1    inet 169.254.3.4/16 scope global wlan1\n"
     "9: docker0    inet 172.17.0.1/16 scope global docker0\n"
-    "10: tailscale0    inet 192.168.9.9/24 scope global tailscale0\n")
+    "10: tailscale0    inet 192.168.9.9/24 scope global tailscale0\n"
+    "11: lxdbr0    inet 10.1.2.3/24 scope global lxdbr0\n"
+    "12: lxcbr0    inet 10.2.3.4/24 scope global lxcbr0\n"
+    "13: incusbr0    inet 10.3.4.5/24 scope global incusbr0\n"
+    "14: flannel.1    inet 10.4.5.6/24 scope global flannel.1\n"
+    "15: cali1234    inet 10.5.6.7/24 scope global cali1234\n"
+    "16: kube-ipvs0    inet 10.6.7.8/24 scope global kube-ipvs0\n"
+    "17: vmnet1    inet 192.168.100.1/24 scope global vmnet1\n")
 try:
     got = common.lan_addresses()
     L.check("lan_addresses: only RFC1918/link-local real interfaces, deduplicated, deterministic",
             got == ["10.0.0.5", "192.168.20.50", "169.254.3.4"], got)
     L.check("lan_addresses: asks the kernel for IPv4 global addresses",
             ip_log.read_text().strip() == "-4 -o addr show scope global", ip_log.read_text())
-    for bad in ("127.0.0.1", "100.64.0.7", "8.8.8.8", "172.17.0.1", "0.0.0.0"):
+    for bad in ("127.0.0.1", "100.64.0.7", "8.8.8.8", "172.17.0.1", "0.0.0.0",
+                "10.1.2.3", "10.2.3.4", "10.3.4.5", "10.4.5.6", "10.5.6.7", "10.6.7.8", "192.168.100.1"):
         L.check(f"lan_addresses: excludes {bad}", bad not in got, got)
     L.check("LAN_NETS covers RFC1918 and link-local only",
             all(any(ipaddress.ip_address(a) in n for n in common.LAN_NETS)

@@ -33,6 +33,7 @@
     <string name="pair_permission">Local network access is needed to reach your computer on this network.</string>
     <string name="pair_permission_denied">Local network access is off. Allow it, or turn it on in Settings.</string>
     <string name="pair_status_ready">Paste the pairing link from your computer.</string>
+    <string name="pair_status_confirm">Tap Pair to connect to your computer.</string>
     <string name="pair_status_connecting">Connecting to your computer.</string>
     <string name="pair_status_paired">Paired with your computer.</string>
     <string name="pair_status_invalid">That pairing link isn\'t valid. Show a new code on your computer.</string>

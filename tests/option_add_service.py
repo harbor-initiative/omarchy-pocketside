@@ -280,19 +280,25 @@ L.check("offset and ahead use the phone's zone, and unknown is null or zero",
         mod.offset("UTC") == 0 and mod.offset("Europe/Paris") in (60, 120) and mod.offset(None) is None
         and mod.offset(5) is None and mod.offset("Bad/Zone") is None
         and mod.ahead(None) == 0 and -1620 <= mod.ahead("Europe/Paris") <= 1620, (mod.offset("UTC"), mod.ahead(None)))
-now = mod.datetime.datetime(2026, 12, 30, 14, 0)
+now = datetime.datetime.now(datetime.UTC).replace(tzinfo=None, minute=0, second=0, microsecond=0)
+def _at(d):
+    return {"year": d.year, "month": d.month, "day": d.day, "hour": d.hour, "minute": d.minute}
+_day0 = now.replace(hour=0, minute=0)
+_tomorrow = _day0 + datetime.timedelta(days=1)
+_yesterday = _day0 - datetime.timedelta(days=1)
+_soon = (now + datetime.timedelta(hours=1)).replace(minute=0)
+_far = now + datetime.timedelta(days=2)
+_old = now - datetime.timedelta(days=2)
 L.check("check refuses a note over 4,000 bytes, a title over 200 bytes and a wrong date",
         mod.check(NOTE, now) and not mod.check(dict(NOTE, text="é" * 4000), now)
         and not mod.check(dict(NOTE, title="é" * 101), now)
         and not mod.check(dict(NOTE, title=""), now)
         and mod.check(dict(TIMER, title=""), now) and mod.check(dict(ALARM, title=""), now)
-        and mod.check(dict(ALARM, start={"year": 2026, "month": 12, "day": 30, "hour": 16, "minute": 0}), now)
-        and not mod.check(dict(ALARM, start={"year": 2026, "month": 12, "day": 31, "hour": 15, "minute": 0}), now)
-        and not mod.check(dict(ALARM, start={"year": 2026, "month": 12, "day": 28, "hour": 9, "minute": 0}), now)
-        and mod.check(dict(EVENT, start={"year": 2026, "month": 12, "day": 31, "hour": 0, "minute": 0},
-                           end={"year": 2026, "month": 12, "day": 31, "hour": 0, "minute": 0}), now)
-        and not mod.check(dict(EVENT, start={"year": 2026, "month": 12, "day": 31, "hour": 0, "minute": 0},
-                               end={"year": 2026, "month": 12, "day": 30, "hour": 0, "minute": 0}), now)
+        and mod.check(dict(ALARM, start=_at(_soon)), now)
+        and not mod.check(dict(ALARM, start=_at(_far)), now)
+        and not mod.check(dict(ALARM, start=_at(_old)), now)
+        and mod.check(dict(EVENT, start=_at(_tomorrow), end=_at(_tomorrow)), now)
+        and not mod.check(dict(EVENT, start=_at(_tomorrow), end=_at(_yesterday)), now)
         and not mod.check(dict(EVENT, allDay=False), now), "")
 
 

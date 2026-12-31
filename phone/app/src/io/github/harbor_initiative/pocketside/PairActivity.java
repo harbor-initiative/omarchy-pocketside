@@ -22,7 +22,8 @@ import android.widget.TextView;
 
 /**
  * Pairs this phone to the user's computer from a pairing link, opened by the link (VIEW pocketside://pair) or pasted
- * into the screen. Shows the local-network permission state and one fixed status sentence at a time.
+ * into the screen. A link only fills the screen and asks the person to tap Pair before any socket is opened. Shows the
+ * local-network permission state and one fixed status sentence at a time.
  */
 public class PairActivity extends Activity {
     private static final int REQUEST_LOCAL = 1;
@@ -63,7 +64,7 @@ public class PairActivity extends Activity {
         pairButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String raw = pasteView.getText().toString().trim();
-                begin(raw);
+                confirm(raw);
             }
         });
         root.addView(pairButton);
@@ -114,7 +115,7 @@ public class PairActivity extends Activity {
         if (data == null) return;
         String raw = data.toString();
         pasteView.setText(raw);
-        begin(raw);
+        preview(raw);
     }
 
     private boolean permissionGranted() {
@@ -131,7 +132,8 @@ public class PairActivity extends Activity {
         statusView.setText(text);
     }
 
-    private void begin(String raw) {
+    /** Shows a deep-linked link without pairing: the person must tap Pair to confirm. */
+    private void preview(String raw) {
         if (busy) return;
         pending = null;
         pendingRaw = null;
@@ -141,21 +143,40 @@ public class PairActivity extends Activity {
             setStatus(R.string.pair_status_ready);
             return;
         }
-        PairingUri uri;
-        try {
-            uri = PairingUri.parse(raw);
-        } catch (IllegalArgumentException e) {
-            String word = e.getMessage();
-            if ("version".equals(word)) setStatus(R.string.pair_status_version);
-            else if ("expired".equals(word)) setStatus(R.string.pair_status_expired);
-            else setStatus(R.string.pair_status_invalid);
+        PairingUri uri = parse(raw);
+        if (uri != null) setStatus(R.string.pair_status_confirm);
+    }
+
+    /** The Pair action: parses the screen's link and starts pairing only after this explicit tap. */
+    private void confirm(String raw) {
+        if (busy) return;
+        pending = null;
+        pendingRaw = null;
+        pendingReplace = false;
+        refreshPermission();
+        if (raw == null || raw.isEmpty()) {
+            setStatus(R.string.pair_status_ready);
             return;
         }
+        PairingUri uri = parse(raw);
+        if (uri == null) return;
         if (Pairing.needsReplace(this, uri)) {
             askReplace(uri, raw);
             return;
         }
         proceed(uri, raw, false);
+    }
+
+    private PairingUri parse(String raw) {
+        try {
+            return PairingUri.parse(raw);
+        } catch (IllegalArgumentException e) {
+            String word = e.getMessage();
+            if ("version".equals(word)) setStatus(R.string.pair_status_version);
+            else if ("expired".equals(word)) setStatus(R.string.pair_status_expired);
+            else setStatus(R.string.pair_status_invalid);
+            return null;
+        }
     }
 
     private void askReplace(final PairingUri uri, final String raw) {

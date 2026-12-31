@@ -21,8 +21,9 @@ included in every first line; it counts up only when something breaks between ve
 - **TLS 1.3**, both sides with a self-signed EC P-256 certificate made on the device; each side pins the other's
   certificate bytes. The phone dials the computer. There are no TLS session tickets.
 - Files: computer `computer.key`/`computer.crt` in `~/.config/pocketside/link/`, pinning the phone's `bridge.crt`
-  and `app.crt`; LAN mode also has an opaque 16-hex `host.id` (600), an active `pair.json` (600; token hash,
-  expiry, replace flag) and temporary `pair-phone.crt` (600) during enrollment. Phone
+  and `app.crt`; LAN mode also has an opaque 16-hex `host.id` (600) and, only while the LAN transport is active,
+  `pair.json` (600; token hash, expiry, replace flag). No `pair-phone.crt` state file is written (a legacy one is
+  removed); the accepted phone certificate is pinned atomically as `app.crt` before `OK`. Phone
   `/data/local/tmp/pocketside/computer.crt`, `bridge.key`, `bridge.crt`; the app's key is in Android Keystore and
   its certificate is pinned at pairing.
 - **Limits before a connection proves itself:** 8 connections per address and 32 in all. A line is at most 64 KB.
@@ -45,25 +46,30 @@ pocketside://pair?v=1&id=<16hex>&fp=<64hex>&ep=<ipv4:port[,ipv4:port]>&token=<32
 | `v` | exactly `1` | Payload version; other values are refused with the update sentence. |
 | `id` | 16 lowercase hex | Opaque host installation id (generated once as `host.id`, or reused). |
 | `fp` | 64 lowercase hex | SHA-256 of the computer certificate DER (`computer.crt`). |
-| `ep` | 1–4 ordered `IPv4:port` values, comma-separated; canonical IPv4 octets, port 1–65535 without leading zero | Endpoints the phone tries in order. Setup emits one (the first LAN address and configured port). |
+| `ep` | 1–4 ordered `IPv4:port` values, comma-separated; canonical IPv4 octets, port 1–65535 without leading zero; only RFC1918 (`10/8`, `172.16/12`, `192.168/16`) or link-local (`169.254/16`) addresses | Endpoints the phone tries in order. Setup emits one (the first LAN address and configured port). Loopback, public, CGNAT, multicast, broadcast and unspecified addresses are rejected in production; loopback is accepted only by the sealed tests. |
 | `token` | 32 lowercase hex (128-bit) | Single-use enrollment token; never stored by the host except as a SHA-256 hash. |
 | `exp` | positive Unix seconds | Expiry; the phone rejects `exp <= now` before opening a socket. |
 
 Parsing is strict: scheme/host `pocketside://pair`, no fragment, exactly these six fields once each, no unknown
-fields; invalid/expired payloads produce fixed status sentences and no socket is opened. Setup writes the record
-`{"hash": sha256(token), "exp": now+600, "replace": bool}` to `~/.config/pocketside/link/pair.json` (600) and
-logs `pairing token issued`. Any previous `pair.json`/`pair-phone.crt` is removed first. While an active (unexpired)
-record exists, accepted connections use a separate TLS 1.3 **pairing context**: the host presents
-`computer.crt`/`computer.key`, requests no client certificate, has no session tickets, and serves only one bounded
-enrollment line; normal JSON is never served there.
+fields; invalid/expired payloads produce fixed status sentences and no socket is opened. Opening the link as a
+VIEW intent only fills the **Connect to your computer** screen and shows a confirmation sentence; pasting a link
+does the same. No socket or token is sent until the person explicitly taps **Pair** (no auto-enrollment from the
+VIEW intent). Setup writes the record `{"hash": sha256(token), "exp": now+600, "replace": bool}` to
+`~/.config/pocketside/link/pair.json` (600) and logs `pairing token issued`. Any previous `pair.json` and legacy
+`pair-phone.crt` is removed first. `pair.json` is active only in LAN mode: the service clears it (and the legacy
+certificate) in Tailscale mode, and removes stale, expired or malformed records; Tailscale mode never uses the
+pairing context. While an active (unexpired) record exists, accepted connections use a separate TLS 1.3
+**pairing context**: the host presents `computer.crt`/`computer.key`, requests no client certificate, has no
+session tickets, and serves only one bounded enrollment line; normal JSON is never served there.
 
 Phone side, in order:
 
 1. Parse/validate the URI; reject expired/malformed/unsupported version locally.
-2. Check Android 17 local-network permission when an endpoint is RFC1918 LAN (`ACCESS_LOCAL_NETWORK`); if missing,
-   the pairing screen asks before any socket is opened.
-3. Connect to endpoints in order (5 s connect and handshake; no second endpoint is tried after a token has been
-   sent). Start TLS 1.3 and require the server certificate DER SHA-256 to equal `fp`; a mismatch refuses before
+2. Check Android 17 local-network permission when an endpoint is RFC1918 or link-local LAN
+   (`ACCESS_LOCAL_NETWORK`); if missing, the pairing screen asks before any socket is opened.
+3. The person taps **Pair** (a deep link or pasted link alone opens no socket and sends no token). Connect to
+   endpoints in order (5 s connect and handshake; once PAIR bytes are sent, no later endpoint receives the
+   token). Start TLS 1.3 and require the server certificate DER SHA-256 to equal `fp`; a mismatch refuses before
    sending anything.
 4. Send one ASCII line, at most 4096 bytes and 15 s from accept:
    `PAIR <token> <base64 DER phone certificate>\n`.
@@ -75,16 +81,20 @@ Phone side, in order:
    fingerprint is logged or stored beyond the pairing fields above.
 
 Host side in `serve_pairing`, after TLS: read the bounded line; require ASCII `PAIR <32hex token> <base64 DER>\n`
-and a parseable certificate. Look up `pair.json` (missing/bad/expired behaves as token/expired refusal). Compare
-`sha256(token)` with the stored hash in constant time. If `app.crt` already exists and `replace` is false, refuse
-`ERR pair`. Require `host.id`; write the phone certificate as `pair-phone.crt` (600); delete `pair.json`; log
-`pairing token used, phone paired` or `pairing token used, phone replaced`; reply `OK <host id>`. Refusals log
-fixed `pairing refused: protocol|token|expired|pair|no_host_id|handshake_failed|write` and reply `ERR
+and a parseable certificate. Each source address has at most 8 enrollment connections for one pairing record;
+further connections are dropped. Look up `pair.json` (missing/bad/expired behaves as token/expired refusal,
+and stale/expired records are removed). Compare `sha256(token)` with the stored hash in constant time. If
+`app.crt` already exists and `replace` is false, refuse `ERR pair`. Require `host.id`; write the phone
+certificate atomically to `app.crt` (600); on replacement remove the old phone's `bridge.crt` and rebuild pins
+so its app/bridge sessions are revoked; delete `pair.json`; log `pairing token used, phone paired` or `pairing
+token used, phone replaced`; reply `OK <host id>`. Refusals log rate-limited fixed
+`pairing refused: protocol|token|expired|pair|no_host_id|handshake_failed|write` and reply `ERR
 protocol|token|pair`. Enrollment is single-use: after success `pair.json` is gone, so a replay reaches the normal
 pinned listener and fails the certificate check. Setup's `exchange_lan` waits up to 5 minutes for the phone
-certificate (the token's `exp` is 10 minutes); if none arrives it removes `pair.json`/`pair-phone.crt`, logs
-`pairing token expired`, and ends with the "pairing code ran out" sentence. On success it verifies the temporary
-certificate, pins it to `app.crt` (600), removes `pair-phone.crt`, and waits up to 30 s for the app to connect.
+certificate (the token's `exp` is 10 minutes); if none arrives it removes `pair.json` and any legacy
+`pair-phone.crt`, logs `pairing token expired`, and ends with the "pairing code ran out" sentence. On success it
+verifies and records the service-written `app.crt` (600), refreshes `bridge.crt` from the new phone on
+replacement, and waits up to 30 s for a fresh app connection.
 
 ## Framing and first lines
 
@@ -302,9 +312,12 @@ against its own adb server:
 ## Limits that hold everywhere
 
 Line 64 KB. A data ticket is used once and lives 15 s. The enrollment line is at most 4096 bytes with a 15 s
-read limit; the pairing token lives 600 s and is deleted on use/timeout. Setup emits one endpoint and the phone
-uses its first host/port for the current link (no failover across stored endpoints and no automatic address
-refresh); the link never uses mDNS/NSD. Every field is type-checked and bounded. The helper
+read limit; the pairing token lives 600 s and is deleted on use/timeout. Each source address has at most 8
+enrollment connections for one pairing record, and pairing refusals are logged as rate-limited fixed forms. The
+phone never retries a token to a later endpoint after PAIR bytes are sent, and pairing links accept only RFC1918
+or link-local endpoints. Setup emits one endpoint and the phone uses its first host/port for the current link
+(no failover across stored endpoints and no automatic address refresh); the link never uses mDNS/NSD. Every
+field is type-checked and bounded. The helper
 refuses unknown fields; the app ignores them. The bridge's options' thread never blocks `ping`; stop ends the
 helper within 10 s. At rest the app has no timer and no thread that wakes; dial waits restart only after a
 connection that lived 30 s, an alert tries at most once every 30 s, and network address changes are gathered for

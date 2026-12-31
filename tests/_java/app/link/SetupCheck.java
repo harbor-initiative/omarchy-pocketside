@@ -87,12 +87,15 @@ public final class SetupCheck {
             String theirs = b64(computerCert), mine = b64(phone), away = b64(other), host = "100.64.0.5";
 
             String[] privateOk = {"100.64.0.0", "100.127.255.255", "10.0.0.0", "10.255.255.255",
-                    "172.16.0.0", "172.31.255.255", "192.168.0.0", "192.168.255.255"};
+                    "172.16.0.0", "172.31.255.255", "192.168.0.0", "192.168.255.255",
+                    "169.254.0.0", "169.254.255.255"};
             boolean okAll = true;
             for (String a : privateOk) okAll &= Setup.privateAddress(a);
-            check("Tailscale and RFC1918 LAN addresses, at the edges of their ranges, are private", okAll, "not accepted");
+            check("Tailscale, RFC1918 and link-local LAN addresses, at their range edges, are private", okAll,
+                    "not accepted");
             String[] privateBad = {"100.63.255.255", "100.128.0.0", "172.15.255.255", "172.32.0.0",
-                    "192.167.255.255", "192.169.0.0", "8.8.8.8", "1.1.1.1", "127.0.0.1", "0.0.0.0",
+                    "192.167.255.255", "192.169.0.0", "169.253.255.255", "169.255.0.0",
+                    "8.8.8.8", "1.1.1.1", "127.0.0.1", "0.0.0.0",
                     "224.0.0.1", "239.255.255.255", "255.255.255.255"};
             boolean rejectedAll = true;
             for (String a : privateBad) rejectedAll &= !Setup.privateAddress(a);
@@ -103,10 +106,10 @@ public final class SetupCheck {
             boolean malformedAll = true;
             for (String a : malformed) malformedAll &= !Setup.privateAddress(a);
             check("malformed addresses are refused", malformedAll, "not refused");
-            check("only RFC1918 addresses are LAN addresses that need the local-network permission",
+            check("RFC1918 and link-local addresses are LAN addresses that need the local-network permission",
                     Setup.lanAddress("192.168.20.20") && Setup.lanAddress("10.1.2.3") && Setup.lanAddress("172.16.1.1")
-                            && !Setup.lanAddress("100.64.0.5") && !Setup.lanAddress("127.0.0.1")
-                            && !Setup.lanAddress("8.8.8.8"), "wrong classification");
+                            && Setup.lanAddress("169.254.20.5") && !Setup.lanAddress("100.64.0.5")
+                            && !Setup.lanAddress("127.0.0.1") && !Setup.lanAddress("8.8.8.8"), "wrong classification");
 
             check("a computer outside the private network (100.64.0.0/10) is refused",
                     "bad_argument".equals(send(ctx, setup("192.0.2.5", 47561, theirs, false)))

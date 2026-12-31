@@ -45,6 +45,7 @@ WARN_EVERY = 3600                   # s between two warnings about a wrong certi
 SLEEP_GAP = 5                       # s the clock jumped beyond the sleep of a 20 s tick: slept
 PAIR_LIMIT = 15                      # s for the phone's enrollment line
 PAIR_LINE_MAX = 4096                 # bytes of the phone's enrollment line
+PAIR_EACH = 8                        # enrollment connections from one address for one pairing record
 PAIR_HASH = re.compile(r"[0-9a-f]{64}")
 PAIR_LINE = re.compile(r"PAIR ([0-9a-f]{32}) ([A-Za-z0-9+/]+={0,2})")
 # the name the phone says for itself: printable, at most 40 characters
@@ -68,6 +69,7 @@ class Link:
         self.refusals = {}              # why -> (last logged, how many more since)
         self.tls, self.tls_stamp, self.pinned = None, None, {}
         self.pair_tls, self.pair_stamp = None, None
+        self.pair_key, self.pair_counts = None, {}
         self.warned_until, self.warned_at = 0.0, float("-inf")
         self.tailscale_off = False
         self.lan_off = False
@@ -221,6 +223,8 @@ class Link:
                 ip = addresses[0] if addresses else ""
                 self.tailscale_off = not ip
                 key = (transport, ip, running)
+            if key != seen:
+                self.pair_sweep()
             here = (transport, ip) if ip else None
             if here != bound or (here is None and key != seen):
                 if sock:
@@ -262,7 +266,8 @@ class Link:
     # ---------- TLS and the first line
 
     def context(self):
-        """TLS 1.3, and only the certificates we hold. Rebuilt when setup changes them."""
+        """TLS 1.3, and only the certificates we hold. Rebuilt when setup changes them; an old phone's pin and
+        sessions are revoked as soon as its certificate is replaced or removed."""
         files = [LINK / n for n in ("computer.crt", "computer.key", "bridge.crt", "app.crt")]
         stamp = tuple(f.stat().st_mtime_ns if f.exists() else 0 for f in files)
         if stamp != self.tls_stamp:
@@ -285,29 +290,98 @@ class Link:
                         raise
                     log("refused", "app_certificate_unreadable")
             if self.tls_stamp is not None:
+                old_app = {d for d, who in self.pinned.items() if who == "app"}
+                new_app = {d for d, who in pinned.items() if who == "app"}
+                old_bridge = {d for d, who in self.pinned.items() if who == "bridge"}
+                new_bridge = {d for d, who in pinned.items() if who == "bridge"}
+                self.revoke_sessions(app=old_app != new_app, bridge=old_bridge != new_bridge)
                 self.warned_until = 0.0             # setup changed who is who: an old warning is void
             self.tls, self.pinned, self.tls_stamp = ctx, pinned, stamp
         return self.tls
 
+    def clear_pair_files(self):
+        """Remove the pairing record and any temporary phone certificate; reset its per-address attempts."""
+        for name in ("pair.json", "pair-phone.crt"):
+            with contextlib.suppress(OSError):
+                (LINK / name).unlink()
+        self.pair_key, self.pair_counts = None, {}
+
+    def pair_sweep(self):
+        """Drop pairing state that cannot be used: a record outside the LAN transport, or a stale one."""
+        if self.transport != "lan" or settings.load().get("link") != "lan":
+            self.clear_pair_files()
+            return
+        self.pair_record()
+
     def pair_record(self):
         """The active pairing record and its state: (record, "ok"); otherwise (None, reason) with reason in
-        missing/bad/expired. The token itself is never kept in the file, only its hash."""
+        missing/bad/expired/other_transport. Pairing exists only in the LAN transport; the token itself is never
+        kept in the file, only its hash. Stale records and the temporary certificate are removed here."""
+        if self.transport != "lan" or settings.load().get("link") != "lan":
+            self.clear_pair_files()
+            return None, "other_transport"
+        with contextlib.suppress(OSError):
+            (LINK / "pair-phone.crt").unlink()
         path = LINK / "pair.json"
         try:
             if not path.is_file():
                 return None, "missing"
             data = json.loads(path.read_text())
         except (OSError, ValueError):
+            self.clear_pair_files()
             return None, "bad"
         if not isinstance(data, dict):
+            self.clear_pair_files()
             return None, "bad"
         digest, exp, replace = data.get("hash"), data.get("exp"), data.get("replace")
         if not (isinstance(digest, str) and PAIR_HASH.fullmatch(digest) and type(exp) is int
                 and type(replace) is bool):
+            self.clear_pair_files()
             return None, "bad"
         if exp <= time.time():
+            self.clear_pair_files()
             return None, "expired"
         return data, "ok"
+
+    def pair_attempt(self, ip, record):
+        """Count one enrollment attempt from `ip` for this record; False once it has had its share."""
+        key = (record.get("hash"), record.get("exp"))
+        if self.pair_key != key:
+            self.pair_key, self.pair_counts = key, {}
+        count = self.pair_counts.get(ip, 0)
+        if count >= PAIR_EACH:
+            return False
+        self.pair_counts[ip] = count + 1
+        return True
+
+    def pair_refused(self, why):
+        """A refused enrollment, logged through the same once-a-minute counter as other refusals."""
+        key = ("pairing", why)
+        last, more = self.refusals.get(key, (-60.0, 0))
+        now = time.monotonic()
+        if now - last >= 60:
+            log("pairing_refused", why)
+            self.refusals[key] = (now, 0)
+        else:
+            self.refusals[key] = (last, more + 1)
+
+    def revoke_sessions(self, app=False, bridge=False):
+        """Close sessions whose certificate is no longer pinned after setup or enrollment replaced it."""
+        if not (app or bridge):
+            return
+        for w in list(self.data):
+            with contextlib.suppress(Exception):
+                w.transport.abort()
+        if bridge:
+            if self.bridge:
+                self.bridge.abort()
+            with contextlib.suppress(Exception):
+                self.svc.parts.each("dropped")
+        elif app:
+            part = self.svc.part("alerting") if hasattr(self.svc, "part") else None
+            if part is not None:
+                with contextlib.suppress(Exception):
+                    part.dropped()
 
     def pair_context(self):
         """The separate TLS 1.3 context for enrollment: the host's certificate, no client certificate requested,
@@ -337,11 +411,11 @@ class Link:
         try:
             raw = await asyncio.wait_for(reader.readline(), PAIR_LIMIT)
         except (asyncio.TimeoutError, ValueError, OSError, ssl.SSLError):
-            log("pairing_refused", "protocol")
+            self.pair_refused("protocol")
             await self.pair_reply(writer, "ERR protocol\n")
             return
         if not raw.endswith(b"\n") or len(raw) > PAIR_LINE_MAX:
-            log("pairing_refused", "protocol")
+            self.pair_refused("protocol")
             await self.pair_reply(writer, "ERR protocol\n")
             return
         try:
@@ -350,7 +424,7 @@ class Link:
             line = ""
         m = PAIR_LINE.fullmatch(line)
         if not m:
-            log("pairing_refused", "protocol")
+            self.pair_refused("protocol")
             await self.pair_reply(writer, "ERR protocol\n")
             return
         token, cert_b64 = m.group(1), m.group(2)
@@ -361,37 +435,43 @@ class Link:
             pem = ssl.DER_cert_to_PEM_cert(der)
             ssl.create_default_context().load_verify_locations(cadata=pem)
         except (ValueError, ssl.SSLError):
-            log("pairing_refused", "protocol")
+            self.pair_refused("protocol")
             await self.pair_reply(writer, "ERR protocol\n")
             return
         record, why = self.pair_record()
         if record is None:
-            log("pairing_refused", "expired" if why == "expired" else "token")
+            self.pair_refused("expired" if why == "expired" else "token")
             await self.pair_reply(writer, "ERR token\n")
             return
         digest = hashlib.sha256(token.encode()).hexdigest()
         if not secrets.compare_digest(digest, record["hash"]):
-            log("pairing_refused", "token")
+            self.pair_refused("token")
             await self.pair_reply(writer, "ERR token\n")
             return
         pinned = (LINK / "app.crt").exists()
         if pinned and not record["replace"]:
-            log("pairing_refused", "pair")
+            self.pair_refused("pair")
             await self.pair_reply(writer, "ERR pair\n")
             return
         host_id = common.host_id(LINK)
         if not host_id:
-            log("pairing_refused", "no_host_id")
+            self.pair_refused("no_host_id")
             await self.pair_reply(writer, "ERR pair\n")
             return
         try:
-            common.write_file(LINK / "pair-phone.crt", pem)
+            common.write_file(LINK / "app.crt", pem)
         except OSError:
-            log("pairing_refused", "write")
+            self.pair_refused("write")
             await self.pair_reply(writer, "ERR pair\n")
             return
-        with contextlib.suppress(OSError):
-            (LINK / "pair.json").unlink()
+        if pinned:
+            with contextlib.suppress(OSError):
+                (LINK / "bridge.crt").unlink()      # the old phone's helper pin goes with the old app pin
+        try:
+            self.context()                      # rebuild pins now, and close the replaced phone's sessions
+        except (OSError, ssl.SSLError):
+            self.revoke_sessions(app=True, bridge=True)
+        self.clear_pair_files()
         if pinned:
             log("pairing_replaced")
         else:
@@ -437,6 +517,10 @@ class Link:
         try:
             loop = asyncio.get_running_loop()
             record, _ = self.pair_record()
+            if record and not self.pair_attempt(ip, record):
+                self.pair_refused("token")
+                sock.close()
+                return
             reader = asyncio.StreamReader(limit=PAIR_LINE_MAX if record else LINE_MAX)
             proto = asyncio.StreamReaderProtocol(reader)
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -446,7 +530,7 @@ class Link:
                     ssl_handshake_timeout=COMMAND_LIMIT)
             except ssl.SSLError as e:
                 if record:
-                    log("pairing_refused", "handshake_failed")
+                    self.pair_refused("handshake_failed")
                 elif "PEER_DID_NOT_RETURN_A_CERTIFICATE" in str(e):
                     self.refused("no_certificate")      # anything can knock; only a wrong key is worth a warning
                 elif "CERTIFICATE_VERIFY_FAILED" in str(e):
@@ -457,7 +541,7 @@ class Link:
             except (OSError, ValueError):
                 sock.close()
                 if record:
-                    log("pairing_refused", "handshake_failed")
+                    self.pair_refused("handshake_failed")
                 else:
                     self.refused("handshake_failed")
                 return

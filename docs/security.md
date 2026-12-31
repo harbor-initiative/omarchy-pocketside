@@ -33,8 +33,9 @@ is restored).
 - **LAN address:** in the LAN transport the service asks the kernel (`ip -4 -o addr show scope global`) for this
   computer's IPv4 addresses and keeps only RFC1918 (`10/8`, `172.16/12`, `192.168/16`) and link-local
   (`169.254/16`) addresses on non-virtual interfaces (loopback, Tailscale, WireGuard, Docker/bridge/veth/tun/tap,
-  podman, CNI, ZeroTier etc. are excluded). It binds only the first usable address, preferring the default-route
-  interface, and never binds `0.0.0.0` or `::`; it does not call Tailscale in LAN mode. If the address changes or
+  podman, CNI, ZeroTier, LXD/LXC/Incus, Flannel, Calico, Kubernetes, VMware/VirtualBox host interfaces etc. are
+  excluded). It binds only the first usable address, preferring the default-route interface, and never binds
+  `0.0.0.0` or `::`; it does not call Tailscale in LAN mode. If the address changes or
   disappears the old socket is closed and the service rebinds (or waits with the `lan_off_here` reason when there
   is none). No listener is left on a removed address, and the address is not written to the log or state.
 - **Encryption:** TLS 1.3, both sides with a pinned certificate made on the device; the phone dials in. A wrong
@@ -45,14 +46,16 @@ is restored).
   TLS listener are shared by both transports; LAN does not add a weaker path.
 - **Firewall:** in the Tailscale transport Pocketside adds no rule. In the LAN transport a default UFW input policy
   otherwise drops the port; the rule is added only when the user runs `sudo pocketside system link` in a terminal,
-  with `link` set to `lan` and a valid port. It adds exactly one interface- and port-scoped rule
-  (`ufw allow in on LAN-INTERFACE proto tcp to any port PORT comment pocketside:link`) and records
-  `/etc/pocketside/link-rule` (root 600) as a `root` item in `placed.json`. It never adds a global port rule, never
-  a rule on Tailscale's interface, and setup itself never runs sudo or changes the firewall. `--undo` removes only
-  rules of that exact shape and comment (never another `pocketside-*` rule, a person's rule or a Tailscale rule)
-  and the marker; if UFW refuses it leaves the marker and record and says so. Only the optional `internet` option
-  additionally adds per-interface DHCP/DNS rules for its own NetworkManager connections (never a global port,
-  never 47561, never Tailscale's interface).
+  with `link` set to `lan` and a valid port. The rule's interface is derived from the same first LAN address the
+  service binds (not a separately sorted list), and the extended virtual-interface exclusions apply. It records
+  `/etc/pocketside/link-rule` (root 600) as a `root` item in `placed.json` before adding exactly one interface-
+  and port-scoped rule (`ufw allow in on LAN-INTERFACE proto tcp to any port PORT comment pocketside:link`); a
+  newly written marker and record are rolled back if adding the rule fails. It never adds a global port rule,
+  never a rule on Tailscale's interface, and setup itself never runs sudo or changes the firewall. `--undo`
+  removes only rules of that exact shape and comment (never another `pocketside-*` rule, a person's rule or a
+  Tailscale rule) and the marker; if UFW refuses it leaves the marker and record and says so. Only the optional
+  `internet` option additionally adds per-interface DHCP/DNS rules for its own NetworkManager connections (never
+  a global port, never 47561, never Tailscale's interface).
 
 ## Pairing and keys
 
@@ -69,37 +72,47 @@ is restored).
   phone's answer but is not a pinned identity. Pair only on a network you trust: a paired computer has full
   control of the phone while Wireless debugging is on.
 - **LAN QR enrollment (LAN transport only):** setup shows a `pocketside://pair?v=1&id=...&fp=...&ep=...&token=...
-  &exp=...` link (and a terminal QR when `qrencode` is installed). The host certificate's exact DER SHA-256
-  fingerprint is in `fp`; the phone verifies it during TLS 1.3 before sending anything, so there is no
-  trust-on-first-use and no plaintext fallback. The 128-bit token (`token`, 32 hex) is single-use, stored on the
+  &exp=...` link (and a terminal QR when `qrencode` is installed). Every endpoint must be RFC1918
+  (`10/8`, `172.16/12`, `192.168/16`) or link-local (`169.254/16`); loopback, public, CGNAT, multicast, broadcast
+  and unspecified endpoints are rejected in production (loopback only in sealed tests). Opening the deep link
+  only fills the **Connect to your computer** screen and asks for an explicit **Pair** tap; pasting the link
+  also needs that tap before any socket or token is sent (no auto-enrollment from the VIEW intent). The host
+  certificate's exact DER SHA-256 fingerprint is in `fp`; the phone verifies it during TLS 1.3 before sending
+  anything, so there is no trust-on-first-use and no plaintext fallback. Once PAIR bytes are sent, the phone does
+  not retry that token to a later endpoint. The 128-bit token (`token`, 32 hex) is single-use, stored on the
   host only as a SHA-256 hash in `~/.config/pocketside/link/pair.json` (600) with its expiry and a replace flag,
-  and removed on success or timeout. While an active pairing record exists, the listener uses a separate TLS 1.3
-  pairing context: the host presents its certificate, requests no client certificate, has no session tickets, and
-  serves only the bounded enrollment line `PAIR <token> <base64 DER phone cert>` (4096-byte line, 15 s limit).
-  It replies with fixed `OK <16-hex host id>` or `ERR protocol|token|pair`; wrong/expired/replayed tokens and bad
-  lines are refused and logged as fixed forms without the token, address or certificate. A successful enrollment
-  removes `pair.json`; normal pinned app/bridge JSON is never served on the pairing context, and replay after the
-  record is removed fails the normal pinned-certificate check. The phone's app certificate is pinned by setup as
-  `app.crt` (600) only after the phone's enrollment certificate is written to `pair-phone.crt` (600) and checked;
-  both temporary files are removed. An existing `app.crt` requires an explicit replace confirmation on the
-  computer, and the phone asks before forgetting a different computer's pairing. Cancelling either question
-  changes nothing.
+  and removed on success or timeout. `pair.json` is active only in LAN mode; stale, expired or malformed records
+  are cleaned, and Tailscale mode never uses the pairing context. While an active pairing record exists, the
+  listener uses a separate TLS 1.3 pairing context: the host presents its certificate, requests no client
+  certificate, has no session tickets, and serves only the bounded enrollment line `PAIR <token> <base64 DER
+  phone cert>` (4096-byte line, 15 s limit). It replies with fixed `OK <16-hex host id>` or `ERR
+  protocol|token|pair`; wrong/expired/replayed tokens and bad lines are refused and logged as rate-limited fixed
+  forms without the token, address or certificate, and each source address has at most 8 enrollment connections
+  for one pairing record. The host pins the accepted phone certificate atomically as `app.crt` (600) before
+  replying `OK`; setup records that existing `app.crt`, and no `pair-phone.crt` state file is written (a legacy
+  one is removed). A successful enrollment removes `pair.json`; normal pinned app/bridge JSON is never served on
+  the pairing context, and replay after the record is removed fails the normal pinned-certificate check. An
+  existing `app.crt` requires an explicit replace confirmation on the computer, and the phone asks before
+  forgetting a different computer's pairing. Cancelling either question changes nothing.
 - **One phone; replacement and revocation:** the host accepts only the pinned `bridge.crt` and `app.crt`
   certificates. Replacing a phone through setup's confirmation (or the phone's replace confirmation) replaces the
-  pin and forgets the old pairing; uninstall removes the recorded pins (`app.crt`, `bridge.crt`) and keys. There
-  is no separate revoke command; a removed/replaced pin no longer authenticates. The obsolete token cannot be
-  replayed after use. The phone stores no token, link, endpoint or fingerprint in logs; its prefs hold the pinned
-  computer certificate, host id, first host/port, the ordered endpoint list and the alert secret, and a new
-  computer gets a new secret.
+  pins and revokes the old app and bridge pins and closes the old phone's live sessions; setup refreshes
+  `bridge.crt` from the new phone and waits for a fresh app connection. Uninstall removes the recorded pins
+  (`app.crt`, `bridge.crt`) and keys. There is no separate revoke command; a removed/replaced pin no longer
+  authenticates. The obsolete token cannot be replayed after use. The phone stores no token, link, endpoint or
+  fingerprint in logs; its prefs hold the pinned computer certificate, host id, first host/port, the ordered
+  endpoint list and the alert secret, and a new computer gets a new secret.
 - **Android 17 local-network permission:** the phone app checks `ACCESS_LOCAL_NETWORK` before opening a LAN
-  socket on Android 17+; the pairing screen asks for it with a one-sentence reason and opens app settings on
-  denial. A refused permission opens no socket and pairs nothing. Setup grants the permission over adb in LAN
-  mode and `pocketside check` reports it; revoking it in Android stops the app's LAN dial and surfaces the
-  permission state. This gate is in the app; the adb-shell helper's own LAN dial is not gated by the app
+  socket to an RFC1918 or link-local (`169.254/16`) address on Android 17+; the pairing screen shows the
+  permission state, asks for it with a one-sentence reason and opens app settings on denial. A refused permission
+  opens no socket and pairs nothing. Setup grants the permission over adb in LAN mode and `pocketside check`
+  reports it. Revoking it in Android after pairing stops the app's LAN dials; the app retries when the permission
+  is granted again. This gate is in the app; the adb-shell helper's own LAN dial is not gated by the app
   permission in code; the app's Android 17 local-network permission flow was validated on a real phone, while the
-helper's LAN dial was not exercised by a full setup/bridge run.
+  helper's LAN dial was not exercised by a full setup/bridge run.
 - **Key files and adb isolation:** the computer keeps `computer.key`/`computer.crt`, signing key, adb key, `host.id`,
-  `pair.json`, `pair-phone.crt` and `app.crt` under `~/.config/pocketside/` with mode 600 (directories private).
+  `pair.json` (only active in LAN mode) and `app.crt` under `~/.config/pocketside/` with mode 600 (directories
+  private). No `pair-phone.crt` state file is written; a legacy one is removed.
   The service loads the link key without re-checking its mode, so keep it 600 yourself if you copy or restore it.
 - Pocketside uses its own adb server on port 5041, its own HOME/key folder (`~/.config/pocketside/adb/`) and never
   starts, stops or uses your own adb server on 5037. It stops its own server at the end of each step and on
@@ -362,8 +375,10 @@ unlocked. The model is Apache-2.0, llama.cpp is MIT; the NOTICE is generated by 
   the user's firewall and try a TLS handshake; failed attempts are rate-limited in the log and a wrong certificate
   raises the warning at most once an hour.
 - **LAN local-network permission and firewall:** the phone app does not open a LAN socket without Android 17's
-  local-network permission, and the computer adds no LAN firewall rule unless the user explicitly runs `sudo
-  pocketside system link`; the rule is not a global port or Tailscale interface.
+  local-network permission (the pairing screen shows the permission state; after pairing, revocation stops LAN
+  dials and retries when granted again, with no separate permission report elsewhere), and the computer adds no
+  LAN firewall rule unless the user explicitly runs `sudo pocketside system link`; the rule is not a global port
+  or Tailscale interface.
 - Other apps on the phone: they cannot use the notification listener (only Android binds it), cannot call the
   app's non-exported parts, and the `Setup` receiver is restricted to developer tools and this computer's pinned
   certificate; the app's door provider is exported with `DUMP` and accepts only uid 2000 (shell). Sharing from
@@ -374,8 +389,11 @@ unlocked. The model is Apache-2.0, llama.cpp is MIT; the NOTICE is generated by 
   locked computer hides option windows.
 - Network peers without the pinned certificates, and a wrong-certificate device.
 - **LAN enrollment without the token:** without the active token hash or an accepting phone certificate, a LAN
-  peer cannot enroll; a stale/replayed token is refused. A peer that obtains the live token before use can attempt
-  enrollment, which is why the token is single-use, short-lived and shown only to you.
+  peer cannot enroll; a stale/replayed token is refused, and each source address is capped at 8 enrollment
+  connections for one pairing record. A peer that obtains the live token before use can attempt enrollment, which
+  is why the token is single-use, short-lived and shown only to you. Pairing records are used only in LAN mode;
+  Tailscale mode never uses the pairing context. The phone never retries the token to a later endpoint after PAIR
+  bytes are sent.
 
 **Not kept out:**
 

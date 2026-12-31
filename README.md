@@ -23,8 +23,8 @@ Only the core works after setup; every option is off until you switch it on.
 `apps`, `camera`, `kit`, `paper`, `music`, `quiet`, `ring`, `dial`, `battery`, `folio`, `add`, `search`, `judge`,
 `calls`, `internet`) are implemented and covered by the sealed tests (a made-up phone and stand-ins); several
 options and a full LAN setup/bridge run are untested on a real device. See [Known limits](docs/limits.md).
-`phone/release.json` names the published phone archive, `pocketside-phone-0.1.1.zip` (507,196 bytes, SHA-256
-`8b7b8f42…1fcdb25`), hosted in this repository's release `v0.1.1`.
+`phone/release.json` names the published phone archive, `pocketside-phone-0.1.1.zip` (507,952 bytes, SHA-256
+`c077cdfc…98e078f`), hosted in this repository's release `v0.1.1`.
 
 **Releases and updates.** `omarchy plugin update` clones and fast-forwards mutable upstream `HEAD`; it does not
 check a tag or signature. Read `git log` and the tags in the plugin folder before updating.
@@ -135,11 +135,15 @@ what is still missing and never pairs a second phone silently.
    LAN mode, after the app is installed and its rights are given (including Android 17's local-network permission),
    setup prints a one-time `pocketside://pair?...` link and, if `qrencode` is installed, a terminal QR code. Open
    it on the phone with the camera/QR app or a link opener, or paste it into Pocketside's **Connect to your
-   computer** screen and press **Pair**. The phone verifies the computer's exact certificate fingerprint, asks for
-   local-network access if needed, then enrolls; a different computer already paired on the phone asks before
-   replacing it. The token works once, has a 10-minute expiry, and setup clears it and stops if no phone enrolls
-   within 5 minutes. If the phone already has a pin on this computer, setup asks before replacing it. The phone
-   side of this flow is mapped in [docs/setup.md](docs/setup.md).
+   computer** screen. Opening a link only fills that screen and asks you to tap **Pair**; pasting it there also
+   needs the **Pair** tap. Nothing is sent to the computer until you tap **Pair**: the phone then verifies the
+   computer's exact certificate fingerprint, asks for local-network access if needed, and enrolls. Only RFC1918
+   (`10/8`, `172.16/12`, `192.168/16`) and link-local (`169.254/16`) endpoints are accepted in a pairing link. A
+   different computer already paired on the phone asks before replacing it. The token works once, has a 10-minute
+   expiry, and setup clears it and stops if no phone enrolls within 5 minutes. If the phone already has a pin on
+   this computer, setup asks before replacing it; replacing it revokes the old phone's app and bridge pins and
+   live sessions, refreshes `bridge.crt` from the new phone and waits for a fresh app connection. The phone side
+   of this flow is mapped in [docs/setup.md](docs/setup.md).
 6. **Keys, service and desktop.** Setup makes this computer's key and TLS certificate, the signing key for the app,
    the installed copy under `~/.local/share/pocketside/`, the `~/.local/bin/pocketside` command, the systemd user
    service, the window rules file under `~/.local/state/omarchy/toggles/hypr/`, and the desktop entry and icon.
@@ -248,8 +252,11 @@ is for the LAN firewall rule). Any program running as your user can run these co
 - **Pairing.** The default Tailscale setup pairs the phone's app over adb's six-digit SPAKE2 pairing (on a
   network you trust; full developer control of the phone). LAN mode adds a one-time QR/link enrollment: the token
   is 128-bit, stored only as a SHA-256 hash, expires after 10 minutes, works once, and the phone sends it only
-  after verifying the computer certificate's exact SHA-256 fingerprint over TLS 1.3. Replacing an existing phone
-  or computer asks first.
+  after you tap **Pair** and it verifies the computer certificate's exact SHA-256 fingerprint over TLS 1.3.
+  Pairing links accept only RFC1918 and link-local endpoints; the host accepts the phone's certificate atomically
+  as `app.crt` before replying `OK`, and the pairing record is used only in LAN mode. Replacing an existing phone
+  or computer asks first; replacement revokes the old app and bridge pins and their live sessions, and setup
+  waits for a fresh app connection.
 - **Off until chosen:** clipboard, login codes, replies, photos, saving shared files by themselves, opening shared
   links, keyboard shortcuts, the dock icon and every option.
 - **Alerts** are read by the phone app and sent over the link to this computer. While this computer is locked, no
@@ -275,9 +282,11 @@ is for the LAN firewall rule). Any program running as your user can run these co
   link` (`internet` and `link` need a terminal). Every source is checked against `system/SHA256SUMS`, each fixed
   file has a named mode and is recorded as kind `root` before placement, and `sudo pocketside system NAME --undo`
   removes exactly those files and its exact firewall rule (a changed file is left and named). For `link`, the
-  recorded file is `/etc/pocketside/link-rule` (600) and the rule is exactly `ufw allow in on LAN-INTERFACE proto
-  tcp to any port PORT comment pocketside:link`. The checksum list lives in your own plugin tree, so use a copy
-  you trust; uninstall asks you to undo the files first.
+ recorded file is `/etc/pocketside/link-rule` (600) and the rule is exactly `ufw allow in on LAN-INTERFACE proto
+ tcp to any port PORT comment pocketside:link`. The interface is the one for the same first LAN address the
+ service binds; the marker is recorded before the UFW rule is added, and a newly written marker and record are
+ rolled back if adding the rule fails. The checksum list lives in your own plugin tree, so use a copy you trust;
+ uninstall asks you to undo the files first.
 
 Read more: [docs/privacy.md](docs/privacy.md), [docs/security.md](docs/security.md), and [docs/limits.md](docs/limits.md).
 

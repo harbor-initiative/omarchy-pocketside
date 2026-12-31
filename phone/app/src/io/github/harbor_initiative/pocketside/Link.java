@@ -398,8 +398,9 @@ final class Link implements Wire {
 
     // ---------- the connection
 
-    /** Whether a dial to this address may open a socket: RFC1918 LAN addresses need Android 17's local-network
-     *  permission, while Tailscale addresses, loopback (tests) and older Android versions do not. */
+    /** Whether a dial to this address may open a socket: local LAN addresses (RFC1918 and link-local 169.254/16) need
+     *  Android 17's local-network permission, while Tailscale addresses, loopback (tests) and older Android versions do
+     *  not. */
     static boolean localNetworkAllowed(Context c, String host) {
         if (!lanHost(host)) return true;
         if (Build.VERSION.SDK_INT < 37) return true;
@@ -416,7 +417,8 @@ final class Link implements Wire {
             try { o[i] = Integer.parseInt(p[i]); } catch (NumberFormatException e) { return false; }
             if (o[i] < 0 || o[i] > 255) return false;
         }
-        return o[0] == 10 || (o[0] == 172 && o[1] >= 16 && o[1] <= 31) || (o[0] == 192 && o[1] == 168);
+        return o[0] == 10 || (o[0] == 172 && o[1] >= 16 && o[1] <= 31) || (o[0] == 192 && o[1] == 168)
+                || (o[0] == 169 && o[1] == 254);
     }
 
     /** Tells the hooks once when the local-network permission allows LAN dials, or stops allowing them. */

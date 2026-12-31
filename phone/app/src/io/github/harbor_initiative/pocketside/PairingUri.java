@@ -17,8 +17,11 @@ import java.util.regex.Pattern;
  * A pairing link from the computer's QR code:
  *   pocketside://pair?v=1&id=16hex&fp=64hex&ep=ipv4:port[,ipv4:port]&token=32hex&exp=unix-seconds
  * Every field is checked strictly; a bad or expired link is refused with a fixed word, never echoing its contents.
+ * Every endpoint must be an RFC1918 LAN or link-local (169.254/16) address.
  */
 public final class PairingUri {
+    /** Set only by the pairing tests so their loopback server can be reached; false in production. */
+    static boolean TEST_LOOPBACK = false;
     static final Pattern HEX16 = Pattern.compile("[0-9a-f]{16}");
     static final Pattern HEX32 = Pattern.compile("[0-9a-f]{32}");
     static final Pattern HEX64 = Pattern.compile("[0-9a-f]{64}");
@@ -107,7 +110,7 @@ public final class PairingUri {
         for (String one : eps) {
             java.util.regex.Matcher m = IPV4_PORT.matcher(one);
             if (!m.matches()) bad("ep");
-            if (!ipv4(m.group(1))) bad("ep");
+            if (!ipv4(m.group(1)) || !local(m.group(1))) bad("ep");
             String portText = m.group(2);
             if (portText.length() > 1 && portText.charAt(0) == '0') bad("ep");
             int port = Integer.parseInt(portText);
@@ -146,6 +149,18 @@ public final class PairingUri {
 
     static int portOf(String endpoint) {
         return Integer.parseInt(endpoint.substring(endpoint.lastIndexOf(':') + 1));
+    }
+
+    /** Whether each endpoint address is private LAN or link-local; loopback only under TEST_LOOPBACK. */
+    private static boolean local(String text) {
+        String[] octets = text.split("\\.", -1);
+        int[] o = new int[4];
+        for (int i = 0; i < 4; i++) o[i] = Integer.parseInt(octets[i]);
+        if (TEST_LOOPBACK && o[0] == 127) return true;
+        return o[0] == 10
+                || (o[0] == 172 && o[1] >= 16 && o[1] <= 31)
+                || (o[0] == 192 && o[1] == 168)
+                || (o[0] == 169 && o[1] == 254);
     }
 
     private static boolean ipv4(String text) {

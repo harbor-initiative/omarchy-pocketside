@@ -103,6 +103,7 @@ final class Pairing {
             int port = PairingUri.portOf(endpoint);
             Socket plain = new Socket();
             SSLSocket s = null;
+            boolean sent = false;
             try {
                 plain.connect(new InetSocketAddress(host, port), TIMEOUT_MS);
                 plain.setTcpNoDelay(true);
@@ -121,6 +122,7 @@ final class Pairing {
                 OutputStream out = s.getOutputStream();
                 String mine = Base64.encodeToString(Keys.ensure(), Base64.NO_WRAP);
                 out.write(("PAIR " + p.token + " " + mine + "\n").getBytes(StandardCharsets.UTF_8));
+                sent = true;
                 out.flush();
                 String reply = line(s.getInputStream());
                 if (reply == null) return PROTOCOL;
@@ -142,9 +144,11 @@ final class Pairing {
             } catch (SSLException e) {
                 return TLS;                       // wrong certificate: no other identity is tried
             } catch (SocketTimeoutException e) {
-                // this endpoint did not answer in time; the next one may
+                // before PAIR is sent this endpoint may fail over; after it no second endpoint gets the token
+                if (sent) return PROTOCOL;
             } catch (IOException e) {
-                // this endpoint could not be reached; the next one may
+                // before PAIR is sent this endpoint may fail over; after it no second endpoint gets the token
+                if (sent) return UNREACHABLE;
             } catch (Exception e) {
                 return TLS;
             } finally {

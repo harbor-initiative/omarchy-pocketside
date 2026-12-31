@@ -102,9 +102,18 @@ def phone_cert(box):
     return cert
 
 
-def pin_phone(box, cert, publish=True):
-    (box.home / ".config/pocketside/link/pair-phone.crt").write_text(cert.read_text())
-    os.chmod(box.home / ".config/pocketside/link/pair-phone.crt", 0o600)
+def pin_phone(box, cert, publish=True, replace=False):
+    """Act as the service's successful enrollment: pin app.crt atomically 0600, remove pair.json, drop the old
+    bridge pin on replacement, then publish the app connection."""
+    link = box.home / ".config/pocketside/link"
+    tmp = link / ".app.crt.tmp"
+    tmp.write_text(cert.read_text())
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, link / "app.crt")
+    (link / "pair-phone.crt").unlink(missing_ok=True)
+    (link / "pair.json").unlink(missing_ok=True)
+    if replace:
+        (link / "bridge.crt").unlink(missing_ok=True)
     if publish:
         box.phone_set(app_up=True)
         SS.publish(SS.base.load())
@@ -163,11 +172,16 @@ rc = proc.wait(timeout=30)
 S.check("LAN setup finishes after the phone certificate appears",
         rc == 0 and closed and "code=" in out and "Pocketside is ready" in out, out[-600:])
 app = link_dir / "app.crt"
-S.check("the phone certificate is placed as app.crt 0600 from pair-phone.crt",
+S.check("the phone certificate is pinned atomically as app.crt 0600",
         app.exists() and (app.stat().st_mode & 0o777) == 0o600
         and ssl.PEM_cert_to_DER_cert(app.read_text()) == ssl.PEM_cert_to_DER_cert(cert.read_text()))
 S.check("pair-phone.crt and pair.json are removed after placing app.crt",
         not (link_dir / "pair-phone.crt").exists() and not pair_file.exists())
+placed_file = box.home / ".local/state/pocketside/placed.json"
+placed_text = placed_file.read_text() if placed_file.exists() else ""
+S.check("setup records the service-written app.crt in placed.json",
+        '"what": "~/.config/pocketside/link/app.crt"' in placed_text
+        and '"kind": "file"' in placed_text and '"had": true' in placed_text, placed_text[-400:])
 events = box.home / ".local" / "state" / "pocketside" / "events.log"
 log_text = events.read_text() if events.exists() else ""
 calls = box.stand / "calls.log"
@@ -201,13 +215,16 @@ S.check("'y' writes replace=true with a fresh token and hash",
         pair_now.get("replace") is True and pair_now.get("hash") == hashlib.sha256(q2.get("token", [""])[0].encode()).hexdigest()
         and q2.get("id") == [host_id], (pair_now, uri2))
 cert2 = phone_cert(box)
-pin_phone(box, cert2)
+pin_phone(box, cert2, replace=True)
 rest, closed = collect(lines, timeout=30)
 out += "".join(rest)
 rc = proc.wait(timeout=30)
 S.check("replacement completes and pins the new phone certificate",
         rc == 0 and ssl.PEM_cert_to_DER_cert(app.read_text()) == ssl.PEM_cert_to_DER_cert(cert2.read_text())
         and not pair_file.exists(), out[-400:])
+S.check("replacement re-establishes bridge.crt for the new phone pin",
+        (link_dir / "bridge.crt").exists() and (link_dir / "bridge.crt").stat().st_mode & 0o777 == 0o600,
+        (link_dir / "bridge.crt").exists())
 
 # 3. Timeout: no phone scans; setup stops with a plain sentence, clears pair.json and logs expiry.
 qr_argv, qr_stdin = prepare(box)

@@ -100,13 +100,14 @@ public class Setup extends BroadcastReceiver {
     }
 
     /** The computer is reached over the private network only: Tailscale's 100.64.0.0/10 or the LAN's
-     *  RFC1918 ranges (10/8, 172.16/12, 192.168/16). */
+     *  RFC1918 (10/8, 172.16/12, 192.168/16) and link-local (169.254/16) ranges. */
     static boolean privateAddress(String host) {
         int[] o = octets(host);
         return o != null && (tailnet(o) || lan(o));
     }
 
-    /** Whether the address is an RFC1918 LAN address, whose Android 17 dial needs ACCESS_LOCAL_NETWORK. */
+    /** Whether the address is a local LAN address (RFC1918 or link-local 169.254/16), whose Android 17 dial needs
+     *  ACCESS_LOCAL_NETWORK. */
     static boolean lanAddress(String host) {
         int[] o = octets(host);
         return o != null && lan(o);
@@ -119,7 +120,8 @@ public class Setup extends BroadcastReceiver {
     private static boolean lan(int[] o) {
         return o[0] == 10
                 || (o[0] == 172 && o[1] >= 16 && o[1] <= 31)
-                || (o[0] == 192 && o[1] == 168);
+                || (o[0] == 192 && o[1] == 168)
+                || (o[0] == 169 && o[1] == 254);
     }
 
     /** Four decimal octets 0..255, with no leading zero or other text; null when malformed. */

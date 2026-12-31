@@ -262,7 +262,8 @@ def check():
     s = settings.load()
     transport = s.get("link", "tailscale")
     internet = s.get("on", {}).get("internet") is True
-    missing = [t for t in TOOLS if not shutil_which(t[0])]
+    missing = [t for t in TOOLS if not shutil_which(t[0])
+               and not (transport == "lan" and not internet and t[0] == "tailscale")]
     rows = [
         ("programs", not missing, f"Install what is missing with: {common.install_line(missing)}"),
         ("scrcpy", scrcpy_version() == SCRCPY_TESTED, f"scrcpy {scrcpy_version()} is not tested with this version: the link is made for {SCRCPY_TESTED}."),

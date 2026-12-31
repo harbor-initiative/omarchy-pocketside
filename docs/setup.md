@@ -14,8 +14,8 @@ command, start it by hand with
 `pocketside setup STEP` (`computer`, `pair`, `tailscale`, `keys`, `bridge`, `connected`, `choices`, `app`,
 `rights`, `calls`, `internet`, `desktop`, `check`; `calls` and `internet` are optional steps that do nothing
 unless those options are switched on). `pocketside setup --build` builds the phone part from source (needs a JDK
-and Android SDK you install). `phone/release.json` names the published archive `pocketside-phone-0.1.1.zip` (507,196 bytes,
-SHA-256 `8b7b8f42…1fcdb25`) in the `v0.1.1` release; setup and update download it over HTTPS, check its size, SHA-256 and `SHA256SUMS`, and update
+and Android SDK you install). `phone/release.json` names the published archive `pocketside-phone-0.1.1.zip` (507,952 bytes,
+SHA-256 `c077cdfc…98e078f`) in the `v0.1.1` release; setup and update download it over HTTPS, check its size, SHA-256 and `SHA256SUMS`, and update
 has no `--build` option. `setup`, `update` and `uninstall` hold one lock; a second one says so and ends.
 
 ## What you need before starting
@@ -117,15 +117,18 @@ sudo pocketside system link
 ```
 
 It needs a terminal, `link` set to `lan` in your settings, a valid port and a usable LAN address on a non-virtual
-interface; if UFW is missing or refuses, it says so and changes nothing. It adds exactly one rule scoped to that
-interface and port:
+interface; its interface comes from the same first LAN address the service binds, with the extended virtual
+interface exclusions (Tailscale, Docker, veth, tun/tap, LXD/LXC/Incus, Flannel, Calico, Kubernetes, VMware,
+VirtualBox and similar interfaces). If UFW is missing or refuses, it says so and changes nothing. It adds
+exactly one rule scoped to that interface and port:
 
 ```
 ufw allow in on LAN-INTERFACE proto tcp to any port PORT comment pocketside:link
 ```
 
-and records `/etc/pocketside/link-rule` (root 600) as a `root` root-owned file in `placed.json`. Running it again
-is safe and reports "already installed". It never adds a global port rule or a rule on Tailscale's interface.
+and records `/etc/pocketside/link-rule` (root 600) as a `root` root-owned file in `placed.json` before adding the
+UFW rule; a newly written marker and record are rolled back if adding the rule fails. Running it again is safe
+and reports "already installed". It never adds a global port rule or a rule on Tailscale's interface.
 Take it back with `sudo pocketside system link --undo`, which removes only rules of that exact shape/comment and
 the marker; if UFW refuses it leaves the marker and record and says so. Change the port or LAN interface by taking
 the old rule back and running `sudo pocketside system link` again. `pocketside system` with no name lists the
@@ -233,16 +236,23 @@ pocketside://pair?v=1&id=...&fp=...&ep=IP:PORT&token=...&exp=...
 ```
 
 The link (and its QR rendering) is the only place the token appears. Open it on the phone with the camera/QR app
-or a link opener; the
-Pocketside app registers `pocketside://pair` and opens its **Connect to your computer** screen. If scanning or
-opening the link does not work, copy the link to the phone and paste it into that screen's field, then press
-**Pair**. The screen shows the local-network permission state and one fixed status sentence.
+or a link opener; the Pocketside app registers `pocketside://pair`, opens its **Connect to your computer**
+screen, fills in the link and shows a confirmation sentence. Opening the link sends nothing: tap **Pair** to
+verify and connect. Pasting the link into that screen's field also requires the **Pair** tap. No socket or token
+is sent before that tap (no auto-enrollment from the VIEW intent). The screen shows the local-network permission
+state and one fixed status sentence.
 
-The phone validates every field and rejects an expired or malformed link before opening a socket. It requires the
-local-network permission when an endpoint is RFC1918 LAN and Android is 17 or newer, verifies the computer's
-certificate by the exact SHA-256 fingerprint in `fp` over TLS 1.3, and only then sends its own certificate and
-the token. On Android 17 the permission prompt or denial explanation appears here; **Allow** requests it and
-**Open settings** opens the app's settings page. A denied permission pairs nothing.
+Opening a deep link or pasting one only fills the screen; the phone validates every field and rejects an expired
+or malformed link before opening a socket. Every endpoint must be RFC1918 (`10/8`, `172.16/12`, `192.168/16`) or
+link-local (`169.254/16`); loopback, public, CGNAT, multicast, broadcast and unspecified endpoints are rejected in
+production (loopback only in sealed tests). It requires the local-network permission when an endpoint is RFC1918
+or link-local LAN and Android is 17 or newer, verifies the computer's certificate by the exact SHA-256
+fingerprint in `fp` over TLS 1.3, and only then sends its own certificate and the token. During pairing it tries
+endpoints in order; once PAIR bytes are sent, it never retries the token to a later endpoint. On Android 17 the
+permission prompt or denial explanation appears here; **Allow** requests it and **Open settings** opens the
+app's settings page. A denied permission pairs nothing. Revoking the permission after pairing stops LAN dials;
+the app retries when it is granted again. The pairing screen shows the permission state; the app has no
+separate permission report elsewhere.
 
 If the phone is already paired to a different computer, the screen asks **Replace your current computer?**
 first; cancelling keeps the current pairing. On the computer, if a phone certificate is already pinned
@@ -254,12 +264,17 @@ its address.
 
 The token is 32 hex characters, stored on the computer only as a SHA-256 hash with expiry and replacement flag in
 `~/.config/pocketside/link/pair.json` (600), and works once. Setup waits up to 5 minutes for the phone's
-certificate; if none arrives it removes `pair.json` and `pair-phone.crt`, logs `pairing token expired`, and ends
-with "The pairing code ran out before your phone paired. Run setup again to show a new code." (The token itself
-is issued with a 10-minute expiry.) On success the computer writes the phone's certificate to `pair-phone.crt`
-(600), pins it as `app.crt` (600), removes both temporary files, waits up to 30 s for the app to connect, and
-logs `pairing token used, phone paired` or `pairing token used, phone replaced`. No token, link, address or
-certificate is logged.
+`app.crt`; if none arrives it removes `pair.json` and any legacy `pair-phone.crt`, logs `pairing token expired`, and
+ends with "The pairing code ran out before your phone paired. Run setup again to show a new code." (The token itself
+is issued with a 10-minute expiry.) `pair.json` is active only in LAN mode; the service clears stale/expired
+records and clears pairing files in Tailscale mode, which never uses the pairing context. On the host the
+accepted phone certificate is pinned atomically as `app.crt` (600) before `OK`; no `pair-phone.crt` state file is
+written (a legacy one is removed). Setup verifies and records the service-written `app.crt` (600), refreshes
+`bridge.crt` from the new phone on replacement, waits up to 30 s for a fresh app connection, and logs `pairing
+token used, phone paired` or `pairing token used, phone replaced`. Replacing a phone revokes the old app and
+bridge pins and their live sessions. Pairing refusals are logged as rate-limited fixed forms, and each source
+address has at most 8 enrollment connections for one pairing record. No token, link, address or certificate is
+logged.
 
 ### Rights on the phone
 

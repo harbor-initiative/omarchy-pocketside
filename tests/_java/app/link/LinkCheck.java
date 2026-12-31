@@ -364,9 +364,10 @@ public final class LinkCheck {
                 secondRefused && Send.wire.generation() == gen
                         && "192.168.20.20".equals(Keys.prefs(ctx).getString("host", null)),
                 "refused " + secondRefused);
-        check("the local-network permission is asked for only for RFC1918 LAN addresses",
+        check("the local-network permission is asked for only for RFC1918 and link-local LAN addresses",
                 !Link.localNetworkAllowed(ctx, "10.0.0.5") && !Link.localNetworkAllowed(ctx, "172.16.0.5")
                         && !Link.localNetworkAllowed(ctx, "192.168.20.5")
+                        && !Link.localNetworkAllowed(ctx, "169.254.20.5")
                         && Link.localNetworkAllowed(ctx, "100.64.0.5")
                         && Link.localNetworkAllowed(ctx, "127.0.0.1"), "wrong address classification");
         ctx.localNetwork = true;

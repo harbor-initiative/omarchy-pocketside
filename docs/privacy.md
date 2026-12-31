@@ -12,7 +12,7 @@ advertisement is sent for the link.
 |---|---|---|
 | Settings and switches | `~/.config/pocketside/settings.json` (600) | Port, `link` transport (`tailscale` default or `lan`), window size, picture quality, folders, `alerts`, the 24 switches. |
 | Phone record | `~/.config/pocketside/phone.json` (600) | Serial, model, SDK from pairing. |
-| Keys and certificates | `~/.config/pocketside/link/`, `sign/`, `adb/` (files 600) | This computer's TLS key and certificate, the phone's certificates, the app signing key, this computer's own adb key, the opaque 16-hex `host.id`, and during LAN pairing only `pair.json` (token hash/expiry/replace flag) and temporary `pair-phone.crt`. |
+| Keys and certificates | `~/.config/pocketside/link/`, `sign/`, `adb/` (files 600) | This computer's TLS key and certificate, the phone's certificates, the app signing key, this computer's own adb key, the opaque 16-hex `host.id`, and in LAN mode only `pair.json` (token hash/expiry/replace flag). The accepted phone certificate is pinned atomically as `app.crt`; no `pair-phone.crt` state file is written (a legacy one is removed). |
 | Installed copies and phone part | `~/.local/share/pocketside/versions/`, `current`, `phone/<version>/` | Copies of the Python/QML code and the phone archive when used (with the app signed here). |
 | Runtime state | `$XDG_RUNTIME_DIR/pocketside/state.json` (600) | Alerts, photos list, transfer, phone battery/lock, switches, readiness. Only exists while the service runs; removed on stop. |
 | Runtime snapshots | `$XDG_RUNTIME_DIR/pocketside/told.json`, `thumbs/`, `icons/`, `search/`, locks | Salted hashes of what was already told, thumbnails, short-lived icons and photo-search previews (`search/`, 600); mode 600/700. |
@@ -36,19 +36,32 @@ Folders come from the XDG variables with their usual defaults. Nothing is writte
   `qrencode` is installed, draws the same URI as a terminal QR. The token is never logged, passed as a command
   argument or written to `events.log`; `qrencode` receives the URI on standard input only.
 - **Host record:** `~/.config/pocketside/link/pair.json` (600) stores only the token's SHA-256 hash, its expiry
-  (600 s after issue) and the replace flag; it never stores the token itself. Setup removes it and any old
-  `pair-phone.crt` before issuing a new record, and removes both on success or when its 5-minute wait ends; an
-  interrupted run can leave them until the expiry (expired tokens are refused) or the next setup run. The
-  service logs only fixed forms (`pairing token issued`, `pairing token expired`, `pairing token used, phone
-  paired`/`replaced`, `pairing refused: <fixed word>`) with no token, link, address, fingerprint or certificate.
-- **Phone side:** the app parses the URI, asks for Android 17's local-network permission if needed, verifies the
-  computer certificate by fingerprint before sending anything, and sends `PAIR <token> <phone certificate>` over
-  TLS 1.3. On success it stores the computer certificate, host id, first host/port, ordered endpoint list and the
-  alert secret in app preferences (not the token, URI, fingerprint or endpoint text in logs). A new computer gets a
-  new secret; re-pairing the same computer keeps it.
+  (600 s after issue) and the replace flag; it never stores the token itself. It is active only in LAN mode:
+  the service clears it in Tailscale mode (which never uses the pairing context) and removes stale, expired or
+  malformed records; setup removes any previous record and legacy `pair-phone.crt` before issuing a new one and
+  removes it on success or when its 5-minute wait ends. The service pins the accepted phone certificate
+  atomically as `app.crt` (600) before `OK` and writes no `pair-phone.crt` state file; setup records that
+  existing `app.crt` (600). Replacing a phone removes the old `bridge.crt` and revokes the old app and bridge
+  pins and live sessions; setup refreshes `bridge.crt` from the new phone and waits for a fresh app connection.
+  Pairing refusals are logged as rate-limited fixed forms, and each source address is capped at 8 enrollment
+  connections for one pairing record. The service logs only fixed forms (`pairing token issued`, `pairing token
+  expired`, `pairing token used, phone paired`/`replaced`, `pairing refused: <fixed word>`) with no token, link,
+  address, fingerprint or certificate.
+- **Phone side:** a `pocketside://pair` deep link or pasted link only fills the **Connect to your computer**
+  screen and shows a confirmation sentence; the person must tap **Pair** before any socket or token is sent (no
+  auto-enrollment from the VIEW intent). The app parses the URI and accepts only RFC1918 (`10/8`,
+  `172.16/12`, `192.168/16`) or link-local (`169.254/16`) endpoints (loopback only in sealed tests; public,
+  CGNAT, multicast, broadcast and unspecified addresses are rejected). It asks for Android 17's local-network
+  permission if needed, verifies the computer certificate by fingerprint before sending anything, and sends
+  `PAIR <token> <phone certificate>` over TLS 1.3. It tries endpoints in order but never retries the token to a
+  later endpoint after PAIR bytes are sent. On success it stores the computer certificate, host id, first
+  host/port, ordered endpoint list and the alert secret in app preferences (not the token, URI, fingerprint or
+  endpoint text in logs). A new computer gets a new secret; re-pairing the same computer keeps it.
 - **Endpoint and firewall state:** choosing `lan` writes `"link": "lan"` in settings. `sudo pocketside system
-  link` records only `/etc/pocketside/link-rule` (600: interface, port, comment) and adds the scoped UFW rule
-  `pocketside:link`; no LAN address is stored in that marker. The service does not log the LAN address.
+  link` records only `/etc/pocketside/link-rule` (600: interface, port, comment) before adding the scoped UFW rule
+  `pocketside:link`, and rolls back a newly written marker and record if adding the rule fails; no LAN address is
+  stored in that marker. The interface comes from the same first LAN address the service binds. The service does
+  not log the LAN address.
 - **No address/endpoint logs:** the event log uses fixed words for the listener and pairing and never records the
   token, URI, fingerprint, certificate, IP address, hostname or port.
 

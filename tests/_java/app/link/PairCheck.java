@@ -50,6 +50,7 @@ final class PairCheck {
 
     static void run(Path dir, KeyStore phoneStore, X509Certificate phone, X509Certificate computer,  // gitleaks:allow
                     X509Certificate other, Checker checker) throws Exception {
+        PairingUri.TEST_LOOPBACK = true;
         long now = System.currentTimeMillis() / 1000L, future = now + 600;
         String fp = Keys.fingerprint(computer.getEncoded());
         String fpOther = Keys.fingerprint(other.getEncoded());
@@ -74,6 +75,31 @@ final class PairCheck {
                 TOKEN, ID, future), now);
         checker.check("one to four endpoints are kept in order", many.endpoints.size() == 4
                 && "10.0.0.2".equals(many.firstHost()) && many.firstPort() == 47561, many.endpoints.toString());
+
+        String[] nonLocal = {
+                "0.0.0.0:47561", "100.64.0.1:47561", "100.127.255.255:47561", "8.8.8.8:47561",
+                "1.1.1.1:47561", "172.15.0.1:47561", "172.32.0.1:47561", "192.169.0.1:47561",
+                "224.0.0.1:47561", "239.255.255.255:47561", "255.255.255.255:47561",
+                "10.0.0.2:47561,8.8.8.8:47562"
+        };
+        boolean nonLocalRefused = true;
+        String nonLocalAccepted = "";
+        for (String ep : nonLocal) {
+            try {
+                PairingUri.parse(uri(fp, ep, TOKEN, ID, future), now);
+                nonLocalRefused = false;
+                nonLocalAccepted = ep;
+                break;
+            } catch (IllegalArgumentException ignored) { }
+        }
+        checker.check("unspecified, loopback, CGNAT, multicast, broadcast and public endpoints are refused",
+                nonLocalRefused, nonLocalAccepted);
+        PairingUri.TEST_LOOPBACK = false;
+        boolean loopbackRefused = false;
+        try { PairingUri.parse(raw, now); }
+        catch (IllegalArgumentException e) { loopbackRefused = true; }
+        PairingUri.TEST_LOOPBACK = true;
+        checker.check("loopback is refused outside the pairing tests", loopbackRefused, "accepted");
 
         String[] bad = {
                 raw.replace("pocketside://", "http://"),
@@ -181,6 +207,23 @@ final class PairCheck {
             FakeKeyStore.install(phoneStore, Computer.PASS.toCharArray());
         }
 
+        PairServer drop = new PairServer(dir.resolve("computer.p12"), "OK " + ID, true);
+        PairServer next = new PairServer(dir.resolve("computer.p12"), "OK " + ID);
+        try {
+            String two = uri(fp, "127.0.0.1:" + drop.port() + ",127.0.0.1:" + next.port(), TOKEN, ID, future);
+            FakeContext retryCtx = new FakeContext(LinkCheck.VERSION);
+            retryCtx.localNetwork = true;
+            String result = Pairing.pair(retryCtx, PairingUri.parse(two, now), false);
+            checker.check("after PAIR is sent a lost reply does not retry the token on a later endpoint",
+                    Pairing.UNREACHABLE.equals(result) && drop.seen() != null && next.seen() == null
+                            && Keys.prefs(retryCtx).getString("host", null) == null,
+                    result + " first " + drop.seen() + " second " + next.seen());
+        } finally {
+            drop.close();
+            next.close();
+            FakeKeyStore.install(phoneStore, Computer.PASS.toCharArray());
+        }
+
         PairingUri otherLink = PairingUri.parse(uri(fpOther, "192.168.20.20:47561", TOKEN, ID, future), now);
         checker.check("a link for a different computer needs the replace confirmation; the same one does not",
                 Pairing.needsReplace(c, otherLink) && !Pairing.needsReplace(c, PairingUri.parse(
@@ -234,6 +277,14 @@ final class PairCheck {
         activity.onCreate(new android.os.Bundle());
         ViewGroup root = (ViewGroup) ((ScrollView) activity.contentView).children.get(0);
         TextView status = (TextView) root.children.get(6);
+        EditText deepPaste = (EditText) root.children.get(2);
+        Button deepPair = (Button) root.children.get(3);
+        checker.check("a pairing deep link fills the screen and waits for an explicit Pair tap",
+                activity.requestedPermissions.isEmpty() && lanLink.equals(deepPaste.getText().toString())
+                        && ui.getString(R.string.pair_status_confirm).equals(status.text)
+                        && Keys.prefs(ui).getString("host", null) == null,
+                String.valueOf(status.text));
+        deepPair.click();
         checker.check("the pairing screen asks for the local-network permission before a LAN pairing",
                 activity.requestedPermissions.size() == 1
                         && "android.permission.ACCESS_LOCAL_NETWORK".equals(activity.requestedPermissions.get(0)[0])
@@ -265,7 +316,14 @@ final class PairCheck {
         ask.attach(replaceUi, new Intent(Intent.ACTION_VIEW,
                 Uri.parse(uri(fpOther, "127.0.0.1:47561", TOKEN, ID, future))));
         ask.onCreate(new android.os.Bundle());
-        checker.check("a link for another computer shows the replace question before changing anything",
+        checker.check("a link for another computer waits for the Pair tap before asking",
+                (android.app.AlertDialog.last == null || !android.app.AlertDialog.last.shown)
+                        && "10.0.0.9".equals(Keys.prefs(replaceUi).getString("host", null))
+                        && oldSecret.equals(Keys.prefs(replaceUi).getString("secret", null)),
+                String.valueOf(android.app.AlertDialog.last));
+        ViewGroup askRoot = (ViewGroup) ((ScrollView) ask.contentView).children.get(0);
+        ((Button) askRoot.children.get(3)).click();
+        checker.check("tapping Pair for another computer shows the replace question before changing anything",
                 android.app.AlertDialog.last != null && android.app.AlertDialog.last.shown
                         && replaceUi.getString(R.string.pair_replace_title).equals(android.app.AlertDialog.last.title)
                         && "10.0.0.9".equals(Keys.prefs(replaceUi).getString("host", null))
@@ -276,6 +334,33 @@ final class PairCheck {
                 oldSecret.equals(Keys.prefs(replaceUi).getString("secret", null))
                         && "10.0.0.9".equals(Keys.prefs(replaceUi).getString("host", null)),
                 String.valueOf(Keys.prefs(replaceUi).getString("host", null)));
+
+        FakeContext deepUi = new FakeContext(LinkCheck.VERSION);
+        deepUi.localNetwork = true;
+        FakeKeyStore.install(phoneStore, Computer.PASS.toCharArray());
+        PairServer deepServer = new PairServer(dir.resolve("computer.p12"), "OK " + ID);
+        try {
+            String deepLink = uri(fp, "127.0.0.1:" + deepServer.port(), TOKEN, ID, future);
+            PairActivity deepActivity = new PairActivity();
+            deepActivity.attach(deepUi, new Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)));
+            deepActivity.onCreate(new android.os.Bundle());
+            ViewGroup deepRoot = (ViewGroup) ((ScrollView) deepActivity.contentView).children.get(0);
+            checker.check("a first pairing deep link opens no socket until Pair is tapped",
+                    deepServer.seen() == null && !deepActivity.isFinishing()
+                            && Keys.prefs(deepUi).getString("host", null) == null,
+                    "line " + deepServer.seen());
+            ((Button) deepRoot.children.get(3)).click();
+            long untilDeep = System.currentTimeMillis() + 5000;
+            while (System.currentTimeMillis() < untilDeep && !deepActivity.isFinishing()) Thread.sleep(20);
+            checker.check("tapping Pair on a deep link pairs and closes the screen",
+                    deepActivity.isFinishing() && pairLine(deepServer.seen(), phone)
+                            && "127.0.0.1".equals(Keys.prefs(deepUi).getString("host", null)),
+                    "finished " + deepActivity.isFinishing()
+                            + ", host " + Keys.prefs(deepUi).getString("host", null));
+        } finally {
+            deepServer.close();
+            FakeKeyStore.install(phoneStore, Computer.PASS.toCharArray());
+        }
 
         FakeContext buttonUi = new FakeContext(LinkCheck.VERSION);
         buttonUi.localNetwork = true;
@@ -313,6 +398,7 @@ final class PairCheck {
             }
         }
         checker.check("no token, link, endpoint or fingerprint is written to the log", !leaked, "leaked");
+        PairingUri.TEST_LOOPBACK = false;
     }
 
     private static boolean pairLine(String seen, X509Certificate phone) {
@@ -334,13 +420,19 @@ final class PairCheck {
         private final ServerSocket server;
         private final SSLContext context;
         private final String reply;
+        private final boolean reset;
         private final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
         private final AtomicInteger refused = new AtomicInteger();
         private volatile Socket active;
         private volatile boolean closed;
 
         PairServer(Path p12, String reply) throws Exception {
+            this(p12, reply, false);
+        }
+
+        PairServer(Path p12, String reply, boolean reset) throws Exception {
             this.reply = reply;
+            this.reset = reset;
             server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
             KeyStore ks = KeyStore.getInstance("PKCS12");
             try (InputStream in = java.nio.file.Files.newInputStream(p12)) {
@@ -384,6 +476,11 @@ final class PairCheck {
                     s.startHandshake();
                     String line = line(s.getInputStream());
                     if (line != null) lines.add(line);
+                    if (reset) {
+                        plain.setSoLinger(true, 0);
+                        plain.close();
+                        continue;
+                    }
                     if (reply != null) {
                         OutputStream out = s.getOutputStream();
                         out.write((reply + "\n").getBytes(StandardCharsets.UTF_8));

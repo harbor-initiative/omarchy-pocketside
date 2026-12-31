@@ -80,7 +80,8 @@ ALLOWED_NETS = [TAILNET]           # Tailscale's listener binds only to a tailne
 # LAN binds only explicit local addresses: RFC1918 and link-local. Never loopback, CGNAT/tailnet or public.
 LAN_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")]
 _VIRTUAL_IFACE = ("lo", "tailscale", "wg", "docker", "br-", "virbr", "veth", "tun", "tap", "podman", "cni", "zt",
-                  "utun")
+                  "utun", "flannel", "lxd", "lxc", "incus", "cali", "kube", "vmnet", "vboxnet", "vnet", "weave",
+                  "cilium", "macvtap", "dummy")
 ROUTES = Path("/proc/net/route")   # the kernel's routing table, and the network devices, for network_kind
 SYS_NET = Path("/sys/class/net")
 # the sentences the link gives the user, by code

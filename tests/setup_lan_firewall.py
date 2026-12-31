@@ -147,9 +147,89 @@ with R.world() as W:
     S.check("undo after the refusal goes on and removes it", code == 0 and not marker.exists() and not rec.items(),
             (code, out))
 
-    desc = io.StringIO()
-    with contextlib.redirect_stdout(desc):
-        code = system.run()
+    S.check("virtual interface names are never usable for the link rule",
+            all(not system._iface_ok(n) for n in ("lxdbr0", "lxcbr0", "incusbr0", "flannel.1", "cali1234",
+                                                  "kube-ipvs0", "vmnet1", "tailscale0", "docker0", "br-1234"))
+            and system._iface_ok("wlan0"), [n for n in ("lxdbr0", "wlan0") if system._iface_ok(n)])
+
+    # The interface comes from the first shared LAN address (what the service listens on), not from the ip order.
+    box.reset()
+    with R.world() as W2:
+        fake_ip(W2, f"3: wlan0    inet {LAN_IP}/24 brd 192.168.50.255 scope global wlan0\n"
+                    "4: eth0    inet 10.20.30.40/24 brd 10.20.30.255 scope global eth0")
+        put_settings(link="lan", port=47561)
+        saved_default = common.default_route_device
+        common.default_route_device = lambda: None
+        try:
+            out = []
+            rec2 = W2.rec("placed.json")
+            code = system.install("link", root=W2.root, rec=rec2, out=out.append)
+            adds2 = [c["argv"] for c in W2.calls("ufw") if c["argv"][:1] == ["allow"]]
+            S.check("the firewall picks the interface of the shared first LAN address, not another candidate",
+                    code == 0 and len(adds2) == 1 and adds2[0][3] == "eth0"
+                    and common.lan_addresses()[0] == "10.20.30.40", (code, out, adds2, common.lan_addresses()))
+            system.undo("link", root=W2.root, rec=rec2, out=lambda x: None)
+        finally:
+            common.default_route_device = saved_default
+
+    # The root marker is recorded and written before the rule; a marker failure adds no rule.
+    box.reset()
+    with R.world() as W3:
+        fake_ip(W3, f"3: wlan0    inet {LAN_IP}/24 brd 192.168.50.255 scope global wlan0")
+        put_settings(link="lan", port=47561)
+        rec3 = W3.rec("placed.json")
+        marker3 = W3.root.path(LINK_DEST)
+        order = []
+        orig_add = system._link_firewall_add
+
+        def wrapped_add(iface, port):
+            order.append((marker3.exists(),
+                          any(it["kind"] == "root" and it["what"] == LINK_DEST for it in rec3.items())))
+            return orig_add(iface, port)
+
+        system._link_firewall_add = wrapped_add
+        try:
+            out = []
+            code = system.install("link", root=W3.root, rec=rec3, out=out.append)
+        finally:
+            system._link_firewall_add = orig_add
+        S.check("the link marker is placed and recorded before the UFW rule is added",
+                code == 0 and order == [(True, True)], (code, out, order))
+        system.undo("link", root=W3.root, rec=rec3, out=lambda x: None)
+
+        orig_place = rec3.place_root
+
+        def failing_place(*a, **k):
+            raise placed.Refused(system.WROTE_FAILED.format(LINK_DEST))
+
+        rec3.place_root = failing_place
+        before_calls = len([c for c in W3.calls("ufw") if c["argv"][:1] == ["allow"]])
+        try:
+            out = []
+            code = system.install("link", root=W3.root, rec=rec3, out=out.append)
+        finally:
+            rec3.place_root = orig_place
+        after_calls = len([c for c in W3.calls("ufw") if c["argv"][:1] == ["allow"]])
+        S.check("a root marker failure leaves no untracked UFW rule",
+                code == 1 and after_calls == before_calls and not marker3.exists()
+                and not rec3.items(), (code, out, before_calls, after_calls))
+
+        os.environ["PK_UFW_REFUSE"] = "1"
+        try:
+            out = []
+            code = system.install("link", root=W3.root, rec=rec3, out=out.append)
+        finally:
+            os.environ.pop("PK_UFW_REFUSE", None)
+        S.check("a UFW add failure rolls back a newly placed marker and record",
+                code == 1 and out == [system.FIREWALL_ADD_FAILED]
+                and not marker3.exists() and not rec3.items(), (code, out))
+
+    box.reset()
+    with R.world() as W4:
+        fake_ip(W4, f"3: wlan0    inet {LAN_IP}/24 brd 192.168.50.255 scope global wlan0")
+        desc = io.StringIO()
+        with contextlib.redirect_stdout(desc):
+            code = system.run()
     S.check("the dry run lists the link part and its marker and rule shape",
             code == 0 and "link:" in desc.getvalue() and LINK_DEST in desc.getvalue()
             and "comment pocketside:link" in desc.getvalue(), desc.getvalue()[-400:])

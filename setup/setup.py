@@ -755,6 +755,24 @@ def _clear_pair_files():
             (common.LINK / name).unlink()
 
 
+def _fresh_app(mark):
+    """Whether a newly arrived app connection has been published since `mark` (a wall-clock nanosecond mark)."""
+    s = state()
+    if not (s and (s.get("phone") or {}).get("app")):
+        return False
+    try:
+        return common.STATE_FILE.stat().st_mtime_ns >= mark
+    except OSError:
+        return False
+
+
+def _refresh_bridge(c, p):
+    """After replacing the pinned phone, pin its helper's certificate and make sure the helper is running."""
+    pem = p.bridge_keys()
+    c.rec.place_file(common.LINK / "bridge.crt", pem.encode(), mode=0o600)
+    bridge(c)
+
+
 def _host_id(rec):
     """This computer's opaque host id, made once and listed in the record before it is placed."""
     current = common.host_id()
@@ -798,6 +816,7 @@ def exchange_lan(c, p):
     token = secrets.token_hex(16)
     exp = int(time.time()) + PAIR_TTL
     record = {"hash": hashlib.sha256(token.encode()).hexdigest(), "exp": exp, "replace": replace}
+    mark = time.time_ns()
     common.write_file(common.LINK / "pair.json", json.dumps(record) + "\n")
     der = ssl.PEM_cert_to_DER_cert((common.LINK / "computer.crt").read_text().strip())
     fp = hashlib.sha256(der).hexdigest()
@@ -810,22 +829,24 @@ def exchange_lan(c, p):
     qr = _terminal_qr(uri)
     if qr:
         c.line(qr)
-    phone = common.LINK / "pair-phone.crt"
-    if not wait_for(phone.exists, PAIR_WAIT):
+    app_file = common.LINK / "app.crt"
+    if not wait_for(lambda: not (common.LINK / "pair.json").exists() and app_file.exists(), PAIR_WAIT):
         _clear_pair_files()
         common.log("pairing_expired")
         raise Refused(LAN_PAIR_TIMEOUT, "pair_timeout")
     try:
-        pem = phone.read_text().strip()
+        data = app_file.read_bytes()
+        pem = data.decode("ascii").strip()
         pinned_der = ssl.PEM_cert_to_DER_cert(pem)
         ssl.create_default_context().load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(pinned_der))
-        cert = ssl.DER_cert_to_PEM_cert(pinned_der)
     except (OSError, ValueError, ssl.SSLError):
         _clear_pair_files()
         raise Refused(APP_NO_ANSWER, "app_answer") from None
-    c.rec.place_file(common.LINK / "app.crt", cert.encode(), mode=0o600)
+    c.rec.place_file(app_file, data, mode=0o600)
     _clear_pair_files()
-    if not wait_for(lambda: bool(state().get("phone", {}).get("app")), PAIR_CONNECT_WAIT):
+    if replace:
+        _refresh_bridge(c, p)
+    if not wait_for(lambda: _fresh_app(mark), PAIR_CONNECT_WAIT):
         raise Refused(APP_NO_LINK_LAN, "app_no_link")
 
 
@@ -864,8 +885,16 @@ def exchange(c, p):
         ssl.create_default_context().load_verify_locations(cadata=pem)
     except (ValueError, ssl.SSLError):
         raise Refused(APP_NO_ANSWER, "app_answer") from None
-    c.rec.place_file(common.LINK / "app.crt", pem.encode(), mode=0o600)
-    if not wait_for(lambda: bool(state().get("phone", {}).get("app")), 30):
+    old_pin = (common.LINK / "app.crt").read_bytes() if (common.LINK / "app.crt").exists() else None
+    data = pem.encode()
+    changed = old_pin != data
+    mark = time.time_ns() if changed or replace else None
+    c.rec.place_file(common.LINK / "app.crt", data, mode=0o600)
+    if changed or replace:
+        _refresh_bridge(c, p)
+    check = (lambda: _fresh_app(mark)) if (changed or replace) else \
+        (lambda: bool(state().get("phone", {}).get("app")))
+    if not wait_for(check, 30):
         raise Refused(APP_NO_LINK_LAN if link_mode() == "lan" else APP_NO_LINK, "app_no_link")
 
 

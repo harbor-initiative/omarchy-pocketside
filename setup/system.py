@@ -61,7 +61,9 @@ REMOVED = "Removed the system files for {name}."
 FIREWALL_FAILED = "The firewall rules could not be removed, so nothing was removed."
 LINK_COMMENT = "pocketside:link"
 LINK_IFACE = re.compile(r"[A-Za-z0-9_.-]{1,15}")
-LINK_VIRTUAL = ("tailscale", "docker", "veth", "br-", "virbr", "tun", "tap", "wg", "zt", "podman", "cni", "flannel")
+LINK_VIRTUAL = ("tailscale", "docker", "veth", "br-", "virbr", "tun", "tap", "wg", "zt", "utun", "podman", "cni",
+                "flannel", "lxd", "lxc", "incus", "cali", "kube", "vmnet", "vboxnet", "vnet", "weave", "cilium",
+                "macvtap", "dummy")
 LAN_NETS = (ipaddress.ip_network("10.0.0.0/8"), ipaddress.ip_network("172.16.0.0/12"),
             ipaddress.ip_network("192.168.0.0/16"), ipaddress.ip_network("169.254.0.0/16"))
 # The link part: one generated marker file, so the rule it added is recorded and uninstall names its undo.
@@ -541,7 +543,8 @@ def _lan_target(person=None):
     addresses = [a for a in addresses if isinstance(a, str) and _lan_ipv4(a)]
     if not addresses:
         raise Refused(NO_LAN_ADDRESS, "lan_address")
-    candidates = _lan_candidates(addresses)
+    address = addresses[0]                  # the first address the service listens on, not a separately sorted list
+    candidates = _lan_candidates([address])
     if not candidates:
         raise Refused(NO_LAN_IFACE, "lan_iface")
     default = None
@@ -747,29 +750,34 @@ def install(name, root="/", rec=None, out=print, tty=True, person=None):
     except Refused as e:
         out(e.text)
         return 1
-    if name == "link":
-        try:
-            _link_firewall_add(link_target[0], link_target[1])
-        except Refused as e:
-            out(e.text)
-            return 1
     if conf is not None:
         with contextlib.suppress(OSError):
             os.unlink(conf)
     specs = destinations(name)
     before = any(it["kind"] == "root" and it["what"] in specs for it in rec.items())
     placed_any = False
+    marker_new = False
     dest = "a system file"
     try:
         for dest, content in data.items():
             status = rec.place_root(name, dest, content, specs[dest]["mode"], root=root)
             placed_any = placed_any or status == "placed"
+            if name == "link" and status == "placed":
+                marker_new = True
     except (Refused, OSError) as e:
         if isinstance(e, Refused):
             out(e.text)
         else:
             out(placed._os_text(e, WROTE_FAILED.format(dest)))
         return 1
+    if name == "link":
+        try:
+            _link_firewall_add(link_target[0], link_target[1])
+        except Refused as e:
+            if marker_new:
+                rec.take_root("link", root=root)
+            out(e.text)
+            return 1
     if name == "calls":
         if not _systemctl("daemon-reload"):
             out(SYSTEMCTL_FAILED.format("reload its units"))
