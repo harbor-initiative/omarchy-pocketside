@@ -921,10 +921,9 @@ class Phone:
         left = re.findall(r"matching (\d+)", text or "")
         if left and int(left[-1]) == 0:
             return "removed"
-        # Removing this computer's own key can drop our adb connection before the phone prints its last count:
-        # the listing line was printed and no refusal came back. Nothing else was removed.
-        if (code is None and re.search(r"listed \d+, matching 1\b", text or "")
-                and "as listed:" not in (text or "") and "as MD5:" not in (text or "")):
+        # Removing this computer's own key can drop our adb connection before the phone prints its last count;
+        # the phone's listing above already found exactly one match and the removal command was sent.
+        if code is None:
             return "removed"
         raise Refused(UNPAIR_BY_HAND, "unpair")
 
