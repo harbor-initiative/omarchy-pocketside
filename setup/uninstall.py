@@ -61,7 +61,8 @@ PLUGIN_GONE = ("The plugin's folder is already gone, but Omarchy's list still ha
 HELD_FILE = re.compile(r"[0-9a-f]{32}\.held")
 LEFTOVER = re.compile(r"\.pocketside-[0-9a-f]{32}\.part")
 FROM_PHONE = "From phone"
-ADB_KEY_FILES = (".android/adbkey", ".android/adbkey.pub", ".android/adb_usb.ini")
+ADB_KEY_FILES = (".android/adbkey", ".android/adbkey.pub", ".android/adb_usb.ini",
+                 ".android/adb_known_hosts.pb", ".android/adb.5041")
 
 
 def run(yes=False, say=print):

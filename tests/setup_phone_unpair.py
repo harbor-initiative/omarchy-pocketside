@@ -69,4 +69,13 @@ S.check("an answer that is not the listing (error with exit 0): by hand, nothing
         ok and len(box.phone_state()["paired"]) == 2, text[:60])
 box.stand_phone(mode="")
 p.close()
+# The adb server's own files and the pairing record go with the key: no leftovers are named.
+import lifecycle  # noqa: E402
+adb = box.home / ".config/pocketside/adb"
+android = adb / ".android"
+android.mkdir(parents=True, exist_ok=True)
+for n in ("adbkey", "adbkey.pub", "adb_known_hosts.pb", "adb.5041"):
+    (android / n).write_text("x")
+stays = lifecycle.remove_adb_home()
+S.check("the adb home with its server and pairing files is removed whole", not stays and not adb.exists(), stays)
 S.finish()

@@ -21,7 +21,8 @@ PHONE_NAMES = ("bridge.dex", "scrcpy-server.jar", "server-run.jar", "computer.cr
 PHONE_GLOBS = ("option-*.dex", "*.new", "*.old")  # option parts, and what a copy or an update left beside them
 INTERNET_NAMES = ("svc.sh", "h.sh", "hs.sh", "key", "log", "svc.pid", "keep", "stop", "stopping", "log.n",
                   "version")
-ADB_FILES = (".android/adbkey", ".android/adbkey.pub", ".android/adb_usb.ini")
+ADB_FILES = (".android/adbkey", ".android/adbkey.pub", ".android/adb_usb.ini",
+             ".android/adb_known_hosts.pb", ".android/adb.5041")
 LOOK_LEFT = "Your phone may still have the dark mode or text size you set from here: Settings, Display."
 KIT_CLEAR = """if [ -d kit ] && [ ! -L kit ]; then
   for f in kit/*; do
