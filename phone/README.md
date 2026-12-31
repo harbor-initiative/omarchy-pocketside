@@ -7,10 +7,12 @@ The program that runs on the phone, and how it is built and checked.
 - `stubs/` declarations of the hidden Android classes the core calls, for compiling only. They never reach a dex.
 - `app/` the phone's app, when there is one. The build makes an unsigned APK from it; setup signs it on the computer.
 - `versions` the pinned JDK, build-tools, platform and file hashes. A build stops when a tool differs.
-- `VERSION` the version of the phone's part; `manifest.json` says the same, and the build checks it.
+- `VERSION` the version of the phone's part; `build.sh` reads the version from `manifest.json` when it is there,
+  else from `VERSION`, and checks that it has three numbers.
 - `build.sh` builds everything into one archive: `pocketside-phone-<version>.zip`, with `app-unsigned.apk` made from
-  `phone/app`. A tree without `phone/app` gets an archive without the app. Not yet in this build: the release file
-  (`release.json`); it comes with the release step.
+  `phone/app`. A tree without `phone/app` gets an archive without the app. The release file `release.json` in this
+  folder names the published archive (file name, URL, size and SHA-256); setup and update download the archive it
+  names, and `pocketside setup --build` builds it locally and compares the two.
 - `pack.py` writes the archive with fixed names and times, so the same sources give the same bytes.
 
 Build (the JDK and the SDK are not in this folder; point at them):

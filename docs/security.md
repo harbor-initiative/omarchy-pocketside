@@ -21,8 +21,8 @@ files stay; the phone cannot link again until uninstall or the folder is restore
 
 ## Network listener and link
 
-- **Address:** only this computer's own tailnet address (`tailscale ip -4`, which must lie in
-  `100.64.0.0/10`; no setting changes that). If Tailscale is off or the address is not on the tailnet, the
+- **Address:** only this computer's own tailnet address, read from `tailscale status --json`, which must lie in
+  `100.64.0.0/10`; no setting changes that. If Tailscale is off or the address is not on the tailnet, the
   service does not listen. Another tailnet address after a restart is written to the phone by setup's link
   step.
 - **Encryption:** TLS 1.3, both sides with a pinned certificate made on the device; the phone dials in. A wrong

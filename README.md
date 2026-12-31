@@ -19,8 +19,10 @@ Only the core works after setup; every option is off until you switch it on.
 
 **Status of this tree.** The core and all sixteen options (`lock`, `apps`, `camera`, `kit`, `paper`, `music`,
 `quiet`, `ring`, `dial`, `battery`, `folio`, `add`, `search`, `judge`, `calls`, `internet`) are implemented and
-tested. `phone/release.json` names the published phone archive, `pocketside-phone-0.1.0.zip` (485,488 bytes,
-SHA-256 `962abf41…b557df`), hosted in this repository's release `v0.1.0`.
+covered by the sealed tests (a made-up phone and stand-ins); several options are untested on a real device. See
+[Known limits](docs/limits.md). `phone/release.json` names the published phone archive,
+`pocketside-phone-0.1.0.zip` (485,488 bytes, SHA-256 `962abf41…b557df`), hosted in this repository's release
+`v0.1.0`.
 
 **Releases and updates.** `omarchy plugin update` clones and fast-forwards mutable upstream `HEAD`; it does not
 check a tag or signature. Read `git log` and the tags in the plugin folder before updating.
@@ -35,11 +37,12 @@ check a tag or signature. Read `git log` and the tags in the plugin folder befor
   "not tested with this version".
 - English texts only.
 
-Arch packages (the rest comes with Omarchy):
+Arch packages (the rest, including `python`, comes with Omarchy):
 
-`scrcpy`, `android-tools`, `openssl`, `avahi`, `wl-clipboard`, `tailscale` and `python`.
+`scrcpy`, `android-tools`, `openssl`, `avahi`, `wl-clipboard` and `tailscale`.
 
-If any are missing, setup shows the one command and installs nothing itself:
+Setup checks these six; `python` is not in its missing-package check or install command. If any are missing, setup
+shows the one command and installs nothing itself:
 
 ```
 omarchy pkg add android-tools avahi openssl scrcpy tailscale wl-clipboard
@@ -48,6 +51,10 @@ omarchy pkg add android-tools avahi openssl scrcpy tailscale wl-clipboard
 Options that need extra programs list their packages in [docs/options.md](docs/options.md) and in the panel; they
 are only needed when you switch those options on. Nothing is installed by Pocketside without showing you the
 command first.
+
+**How it connects.** The link between this computer and the phone uses Tailscale on both devices only (same
+tailnet, TLS pinned). The same Wi-Fi is used for pairing, starting the phone's helper, update and the camera.
+Bluetooth is used only by the `calls` and `internet` options; neither Wi-Fi nor Bluetooth is a link transport.
 
 ## Install
 
@@ -213,8 +220,8 @@ commands; see [docs/security.md](docs/security.md).
   action. Quick-add lines and search words stay in memory, never in the log, state or file names. Caller
   name/number is hidden while locked and never logged; internet names/keys/addresses stay out of state and logs.
 - **Not kept out:** any program running as your user on this computer can use every Pocketside command and read
-  its runtime state, keys and settings; with `replies`, `lock`, `kit`, `camera`, `add`, `search`, `judge`, `calls` or
-  `internet` on, it can use those too. Shell access on the phone means full trust of the phone side. Rooted or
+  its runtime state, keys and settings, including the commands and state of any option you switch on (see
+  [docs/security.md](docs/security.md)). Shell access on the phone means full trust of the phone side. Rooted or
   modified phones, Android and vendor firmware bugs, Tailscale, scrcpy, physical access to unlocked devices, and
   other apps on the phone are outside the threat model.
 - **Root:** the core needs none. `calls` and `internet` have system files installed only by `sudo pocketside
@@ -263,8 +270,10 @@ The full list is in [docs/limits.md](docs/limits.md). In short:
 
 ## Troubleshooting
 
-- **`pocketside check`** checks every link of the chain from both ends: programs, scrcpy version, Tailscale here,
-  keys, service, phone seen, helper, app, rights and screen. The first line that is wrong says what to do.
+- **`pocketside check`** reports the service, program, key and link state it reads from the service's state:
+  programs, scrcpy version, Tailscale here, keys, service, phone seen, helper, app, rights and screen.
+  `pocketside setup check` reports the same chain and also asks the phone for its paired status, app and rights.
+  The first line that is wrong says what to do.
 - **`pocketside report`** prints the bug-report text described above. Paste it into a GitHub issue; it is never
   sent anywhere.
 - **`pocketside log`** shows the last 40 log lines. Logs hold fixed words, counts and times only, no alert text.
@@ -284,8 +293,9 @@ The full list is in [docs/limits.md](docs/limits.md). In short:
 - `omarchy plugin update harbor-initiative.pocketside` updates only the files in the plugin folder. The bar keeps
   its old code until restarted; the service keeps its old code until you run `pocketside update`. `pocketside
   update` installs the new copy under `~/.local/share/pocketside/versions/`, updates the helper and app on the
-  phone when needed, restarts the service, and ends with `omarchy restart shell`. It waits while a file, a stream
-  or a call is running, and puts the old files back on both sides if the new copy does not come up within 30 s.
+  phone when needed, restarts the service, and ends with `omarchy restart shell`. It waits up to 5 minutes while a
+  file transfer is running or the phone's picture is open; if still busy it stops, says why and changes nothing.
+  It puts the old files back on both sides if the new copy does not come up within 30 s.
   It uses the released phone part named in `phone/release.json`; if the release file is absent or names no
   archive it stops with the not-released sentence and changes nothing.
 - A new plugin with an old service shows "Finish the update"; an old plugin with a new service shows "Update the

@@ -21,8 +21,10 @@ command that takes all of that back.
    system NAME --undo` checks each recorded mark, removes exactly the recorded files and records, leaves a
    changed file and names it, and never touches shared folders. For `calls` it reads `/etc/pocketside/phone-bt`
    then `STATE/calls.json`, disables the boot unit and unblocks the phone in BlueZ; if neither address source
-   is valid it refuses and leaves files and records. For `internet` it removes every UFW rule with comment
-  `pocketside:*` and all five files; if UFW refuses it leaves them and says so. While any root file is
+   is valid it refuses and leaves files and records. For `internet` it removes only the four per-interface
+   DHCP/DNS UFW rules for Pocketside's three fixed connections on non-Tailscale interfaces (matched by comment
+   `pocketside:<connection>`), never another `pocketside-*` rule or a Tailscale interface, and all five files; if
+   UFW refuses it leaves them and says so. While any root file is
   recorded, `pocketside uninstall` stops, names the files and tells you to take them out first; it removes
   nothing until they are gone.
 

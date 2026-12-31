@@ -146,12 +146,12 @@ def pack_names():
 
 
 def readme_states_later():
-    """The README says that the release file is not in this build yet, and that the archive has the app made from
-    phone/app."""
+    """The README says that the release file names the published archive, and that the archive has the app made
+    from phone/app."""
     text = " ".join((REPO / "phone" / "README.md").read_text(encoding="utf-8").split())   # one line of words
-    L.check("the README says the release file is not in this build yet, and the archive has the app",
-            "Not yet in this build: the release file (`release.json`)" in text and "`app-unsigned.apk`" in text
-            and "app is not" not in text.lower(), "")
+    L.check("the README says the release file names the published archive, and the archive has the app",
+            "The release file `release.json` in this folder names the published archive" in text
+            and "`app-unsigned.apk`" in text and "app is not" not in text.lower(), "")
 
 
 def main():

@@ -7,8 +7,8 @@ included in every first line; it counts up only when something breaks between ve
 ## Transport and addresses
 
 - **Port 47561** on the computer, from `settings.json` (change by hand, then run `pocketside setup`). The service
-  listens **only** on this computer's own Tailscale address (`tailscale ip -4`, which must be in
-  `100.64.0.0/10`). No setting changes that; if Tailscale is off or the address is outside the tailnet, it does
+  listens **only** on this computer's own Tailscale address, read from `tailscale status --json`, which must be in
+  `100.64.0.0/10`. No setting changes that; if Tailscale is off or the address is outside the tailnet, it does
   not listen.
 - **TLS 1.3**, both sides with a self-signed EC P-256 certificate made on the device; each side pins the other's
   certificate bytes. The phone dials the computer. There are no TLS session tickets.

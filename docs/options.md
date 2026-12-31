@@ -11,8 +11,8 @@ places and packages below come from each `option.json`.
 Switch options with `pocketside option NAME on|off`, in the panel under **What may it do?** (the core switches can
 also be chosen in setup). `pocketside option` lists every switch and option with one sentence. An option that this
 phone's Android cannot run is shown greyed: "Not possible on this phone". Switching an option restarts the service
-for a moment; the bar says Starting until it is back. Switching is refused while a file or picture stream or a call
-runs.
+for a moment; the bar says Starting until it is back. Switching is refused while a file transfer or incoming share
+is running or while the phone's own window is open.
 
 Common rules:
 

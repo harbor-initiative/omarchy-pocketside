@@ -12,7 +12,8 @@ options). It is experimental: only ever run on one Android phone with Android 17
 other phones, Android 14-16 on a real phone, Omarchy 4.5, other languages and several options are untested.
 Protocol 1.
 
-**Status of this tree:** the core and all sixteen options are implemented and tested. `phone/release.json` names
+**Status of this tree:** the core and all sixteen options are implemented and covered by the sealed tests; several
+options are untested on a real device. `phone/release.json` names
 the published phone archive `pocketside-phone-0.1.0.zip` in the `v0.1.0` release; setup/update download it over
 HTTPS and check its size, SHA-256 and `SHA256SUMS`. `pocketside setup --build` builds it locally (JDK and
 Android SDK needed).
