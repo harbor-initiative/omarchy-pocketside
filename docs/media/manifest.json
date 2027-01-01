@@ -1,0 +1,991 @@
+{
+  "schema": 1,
+  "updated": "2027-01-01",
+  "license": "LicenseRef-MITNC-1.1",
+  "site_base": "https://pocketside.porb.dev/media/v1",
+  "budgets": {
+    "still_bytes_target": 81920,
+    "still_bytes_max": 153600,
+    "gif_bytes_target": 614400,
+    "gif_bytes_max": 1048576,
+    "video_bytes_target": 6291456,
+    "video_bytes_max": 12582912,
+    "media_total_bytes_max": 4194304
+  },
+  "assets": [
+    {
+      "id": "core-alerts",
+      "area": "alerts",
+      "title": "Alert actions",
+      "preview": {
+        "path": "previews/core-alerts.webp",
+        "format": "webp",
+        "bytes": 54206,
+        "width": 1280,
+        "height": 1719,
+        "sha256": "4b757ca1f70c987659ff246789741f1e68204a79f941d6620f3adbd7d814ae7e"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/core-alerts.mp4",
+        "mirror_url": null,
+        "bytes": 101873,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 9.33,
+        "codec": "h264-high-yuv420p",
+        "sha256": "96063e1a4ed124fd52ea477183473e6149f457f668caa3241fee5bf959db2600"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/core-alerts.webp",
+        "bytes": 16666,
+        "width": 1280,
+        "height": 720,
+        "sha256": "95fd2c3cefd987a082cb43876a2616cf3c5064855c8982c13e54f6c4b89626a8"
+      },
+      "alt": "Pocketside panel with the Demo Chat alert expanded, showing Reply, Open on phone, Silence app and Clear",
+      "caption": "Alert actions with made-up data: the Demo Chat alert row open on the panel with reply and clear controls.",
+      "embeds": [
+        "README.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "core-bar-panel",
+      "area": "bar-panel",
+      "title": "Bar and panel",
+      "preview": {
+        "path": "previews/core-bar-panel.webp",
+        "format": "webp",
+        "bytes": 50430,
+        "width": 1280,
+        "height": 1592,
+        "sha256": "7b0679b489e0e61b09ce98f2f3c97a8b90d46169bea5184545695a34f6b50e1e"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/core-bar-panel.mp4",
+        "mirror_url": null,
+        "bytes": 101904,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 9.57,
+        "codec": "h264-high-yuv420p",
+        "sha256": "480a020075dbc2043b96197b6defa2ff140da8c2efb818ecc21709ac9eb539b6"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/core-bar-panel.webp",
+        "bytes": 17154,
+        "width": 1280,
+        "height": 720,
+        "sha256": "3c375d8f2ea0b1dc37afd1874d49bf9103d371118b41e2838da0db12b5148fdd"
+      },
+      "alt": "Pocketside bar item with 82% and 5 alerts beside the Demo Phone panel, quick tiles and example alerts",
+      "caption": "Bar item and open panel with made-up data: Demo Phone at 82%, quick tiles and example alerts.",
+      "embeds": [
+        "README.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "core-files-options",
+      "area": "files-options",
+      "title": "Files and options",
+      "preview": {
+        "path": "previews/core-files-options.webp",
+        "format": "webp",
+        "bytes": 79646,
+        "width": 1280,
+        "height": 1901,
+        "sha256": "eb895b05e226d0758e86103ca7eb2053cf957ccc8a54bde8a00c2bdee0b5b2c2"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/core-files-options.mp4",
+        "mirror_url": null,
+        "bytes": 198741,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 9.77,
+        "codec": "h264-high-yuv420p",
+        "sha256": "6b68a1824b4ec0cbbdf5338f3b86633cc8ca771e11c98f9e3393f5e7e8ca27f8"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/core-files-options.webp",
+        "bytes": 12350,
+        "width": 1280,
+        "height": 720,
+        "sha256": "3de8176774cc1b672f98da233f25c971d114298ecbd5be4537db22ef8245d49d"
+      },
+      "alt": "What may it do? settings page with Picture and Options switches and short descriptions",
+      "caption": "What may it do? page with made-up example settings, file transfers and option switches.",
+      "embeds": [
+        "README.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "core-mirror",
+      "area": "mirror",
+      "title": "Phone mirror window",
+      "preview": {
+        "path": "previews/core-mirror.webp",
+        "format": "webp",
+        "bytes": 65274,
+        "width": 1280,
+        "height": 2704,
+        "sha256": "68dbbc1fdba7f99b134d850e1acbd52fabbe38857e5286be2946c93594f11b53"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/core-mirror.mp4",
+        "mirror_url": null,
+        "bytes": 239207,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 8.5,
+        "codec": "h264-high-yuv420p",
+        "sha256": "6f3dad91abe1323636dd3cd7b46a4dced90793d43e9c6092935a9e1c4576d32c"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/core-mirror.webp",
+        "bytes": 14064,
+        "width": 1280,
+        "height": 720,
+        "sha256": "b78c5ebced41e67f1cd8cecc38b8f49c8948d98cb894c46a575d3a8a11d65e90"
+      },
+      "alt": "Phone mirror window showing the synthetic Harbor Demo page beside the Pocketside bar item",
+      "caption": "Phone mirror window with the synthetic Harbor Demo page recorded on a demo phone; made-up data only.",
+      "embeds": [
+        "README.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "core-shortcuts",
+      "area": "shortcuts",
+      "title": "Keyboard shortcuts",
+      "preview": {
+        "path": "previews/core-shortcuts.webp",
+        "format": "webp",
+        "bytes": 61220,
+        "width": 1280,
+        "height": 1763,
+        "sha256": "efc9883d151b345274e06a20a0321d3ae42e2943d24d2fd555d03c35519316c2"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/core-shortcuts.mp4",
+        "mirror_url": null,
+        "bytes": 135872,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 8.93,
+        "codec": "h264-high-yuv420p",
+        "sha256": "55e8c80eea0618241e30d23c5ca3e27aadbacb4ef60316f728cbecccc709a714"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/core-shortcuts.webp",
+        "bytes": 17956,
+        "width": 1280,
+        "height": 720,
+        "sha256": "02a9ae7fc6122bb98721daecbc72fdedc191916b5efbc150da0ce3898733501d"
+      },
+      "alt": "Keyboard shortcuts page listing Super+Ctrl chords, anywhere keys and solo keys for Pocketside",
+      "caption": "Keyboard shortcuts page showing Super+Ctrl chords, anywhere keys and solo keys.",
+      "embeds": [
+        "README.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-add",
+      "area": "options",
+      "title": "Add option",
+      "preview": {
+        "path": "previews/options/option-add.webp",
+        "format": "webp",
+        "bytes": 16556,
+        "width": 1120,
+        "height": 692,
+        "sha256": "362eb930748833e862c7800a0933475d20c99d8abc19ec638171b678818ada2a"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-add.mp4",
+        "mirror_url": null,
+        "bytes": 170254,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 12.2,
+        "codec": "h264-high-yuv420p",
+        "sha256": "5fa693bcdd14ccee0f3cb25e35ce9e6a79a6a2547c67edd0c3f8d63c9f5aaad6"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-add.webp",
+        "bytes": 15458,
+        "width": 1280,
+        "height": 720,
+        "sha256": "970db45e23a0fa2661267c59ddb7b81df05a5a3c057b3a544d1f72d7f7769676"
+      },
+      "alt": "Quick-add line with kind chips and an example reminder confirmation",
+      "caption": "Add option quick-add line with kind chips and a made-up reminder confirmation.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-apps",
+      "area": "options",
+      "title": "Apps option",
+      "preview": {
+        "path": "previews/options/option-apps.webp",
+        "format": "webp",
+        "bytes": 30106,
+        "width": 1120,
+        "height": 703,
+        "sha256": "d58e25adf7a397e6b12e51d3f6d8c991d62377bc986ec17901125f8488358bea"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-apps.mp4",
+        "mirror_url": null,
+        "bytes": 183111,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 11.8,
+        "codec": "h264-high-yuv420p",
+        "sha256": "8d30f720c3ee2060f2bcb68b0700f75d32d1e94e13be06244ac13b5d52326f6c"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-apps.webp",
+        "bytes": 26884,
+        "width": 1280,
+        "height": 720,
+        "sha256": "ece3b00e2a6dbdab1e67eb4f132e6c3380ad261e74a48fdf156a9a9589892e03"
+      },
+      "alt": "Alert click opening an example app window beside the Pocketside panel",
+      "caption": "Apps option opening a synthetic Demo Chat window from an example alert.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-battery",
+      "area": "options",
+      "title": "Battery option",
+      "preview": {
+        "path": "previews/options/option-battery.webp",
+        "format": "webp",
+        "bytes": 24808,
+        "width": 1120,
+        "height": 703,
+        "sha256": "48a3b2e45deb627498e45f6e05512479ad6efa550ad7e77df4c063ef604a5330"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-battery.mp4",
+        "mirror_url": null,
+        "bytes": 155028,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 12.27,
+        "codec": "h264-high-yuv420p",
+        "sha256": "4b26b018bf3d76edf4b94e5b10b201cdcaf36a001b42653c94d2779386024804"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-battery.webp",
+        "bytes": 22566,
+        "width": 1280,
+        "height": 720,
+        "sha256": "ac5533bb3f46d721ff3be795b0892f81b323c8fe4f71e4061a2f2cf6ad272453"
+      },
+      "alt": "Battery notice showing a full charge and the you left your phone reminder",
+      "caption": "Battery option notices showing a full charge and the you left your phone reminder.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-calls",
+      "area": "options",
+      "title": "Calls option",
+      "preview": {
+        "path": "previews/options/option-calls.webp",
+        "format": "webp",
+        "bytes": 22428,
+        "width": 1120,
+        "height": 703,
+        "sha256": "e908858fde86e5494a45a8922a726c54dc3a81c93bafd57e5124a22bf276fb6a"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-calls.mp4",
+        "mirror_url": null,
+        "bytes": 149030,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 12.77,
+        "codec": "h264-high-yuv420p",
+        "sha256": "fec8aad36bd95f1e7534d8e2d27a0ff305565dda9132409527941a34a0bba4ff"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-calls.webp",
+        "bytes": 18592,
+        "width": 1280,
+        "height": 720,
+        "sha256": "9f31b7c2ceda1b48f1d723161f900d9c139c789bee92bc4ac3457102cf4b1b1d"
+      },
+      "alt": "Incoming-call card from Example Name with decline and hang-up buttons",
+      "caption": "Calls option incoming-call card from made-up caller Example Name with decline and hang-up.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-camera",
+      "area": "options",
+      "title": "Camera option",
+      "preview": {
+        "path": "previews/options/option-camera.webp",
+        "format": "webp",
+        "bytes": 40304,
+        "width": 1120,
+        "height": 746,
+        "sha256": "d673517d7d742c76802b76867a4e52653136f9b03095c132d6abdf6ed223e11a"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-camera.mp4",
+        "mirror_url": null,
+        "bytes": 265912,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 11.27,
+        "codec": "h264-high-yuv420p",
+        "sha256": "da66e8b63b9e0991e03e17068c2a7321db5994ea5274ef57dbc442c7dbc4d55b"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-camera.webp",
+        "bytes": 29354,
+        "width": 1280,
+        "height": 720,
+        "sha256": "57434547414ee923289613f9203eeabdada944d0f0fe0608aa17278cbe67d8b9"
+      },
+      "alt": "Camera preview showing a synthetic test pattern instead of a real scene",
+      "caption": "Camera option preview showing the synthetic Harbor Demo test card, not a real scene.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-dial",
+      "area": "options",
+      "title": "Dial option",
+      "preview": {
+        "path": "previews/options/option-dial.webp",
+        "format": "webp",
+        "bytes": 28884,
+        "width": 1120,
+        "height": 703,
+        "sha256": "53637854123ab2eb78f69120b30e703e2b61de45c9bd198bcbf7a91898033c2a"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-dial.mp4",
+        "mirror_url": null,
+        "bytes": 172399,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 11.63,
+        "codec": "h264-high-yuv420p",
+        "sha256": "b42e2444bbcf39b6f9dcfb3fa65d776a6e70b7dbf0ee68cc21780d604f915652"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-dial.webp",
+        "bytes": 24846,
+        "width": 1280,
+        "height": 720,
+        "sha256": "4ab5a79ba388c7402acfc5bbff9016b29bb6c75e11ec56bacfb78680d844fd42"
+      },
+      "alt": "Dial card asking to open an example 555 number in the phone dialler",
+      "caption": "Dial option card asking to open a made-up 555-01xx number in the phone dialler.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-folio",
+      "area": "options",
+      "title": "Folio option",
+      "preview": {
+        "path": "previews/options/option-folio.webp",
+        "format": "webp",
+        "bytes": 28188,
+        "width": 1120,
+        "height": 703,
+        "sha256": "a1625f50ed152ecaab39edd44bac651e1f46c97b1417d62078c620a99d6cba1d"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-folio.mp4",
+        "mirror_url": null,
+        "bytes": 181644,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 12.27,
+        "codec": "h264-high-yuv420p",
+        "sha256": "c96be671575e32187357706e1db29d15494705819e1a43c8c74ea17ee3a67d9d"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-folio.webp",
+        "bytes": 26150,
+        "width": 1280,
+        "height": 720,
+        "sha256": "77e360a6ed70481c05002e89d20adba90026393552a9b422f45343f041bdbeb9"
+      },
+      "alt": "Folio file menu with Send to Phone on an example demo notes file",
+      "caption": "Folio option file menu with Send to Phone on the synthetic demo-notes.txt file.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-internet",
+      "area": "options",
+      "title": "Internet option",
+      "preview": {
+        "path": "previews/options/option-internet.webp",
+        "format": "webp",
+        "bytes": 23094,
+        "width": 1120,
+        "height": 703,
+        "sha256": "36cfe0cccac46a14b00e4e16ba20c029674f77fc10b45e7bdfef6104cdf2493d"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-internet.mp4",
+        "mirror_url": null,
+        "bytes": 145378,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 12.77,
+        "codec": "h264-high-yuv420p",
+        "sha256": "5358096f74751fccb24dfd7285d398d8f62a0a22fc4305edc2179ce16f7549aa"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-internet.webp",
+        "bytes": 20284,
+        "width": 1280,
+        "height": 720,
+        "sha256": "bd9744d4790ca0001d6913fa5996644a0562aff99611cd50c2efde665da0eec2"
+      },
+      "alt": "Hotspot network card with Example-Hotspot SSID and example connection state",
+      "caption": "Internet option hotspot card with the made-up Example-Hotspot SSID and example state.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-judge",
+      "area": "options",
+      "title": "Judge option",
+      "preview": {
+        "path": "previews/options/option-judge.webp",
+        "format": "webp",
+        "bytes": 25882,
+        "width": 1120,
+        "height": 789,
+        "sha256": "a67524a0910555489985dfa6ba50d74e973e82b551746a45442185b708883072"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-judge.mp4",
+        "mirror_url": null,
+        "bytes": 151906,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 13.3,
+        "codec": "h264-high-yuv420p",
+        "sha256": "b1f31eb4934923b2ed0f5ad5182406b68b808125bf559f02be9e7ec8be82c703"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-judge.webp",
+        "bytes": 19722,
+        "width": 1280,
+        "height": 720,
+        "sha256": "849257c35bcc9b01c1153bb09a77fc041f1047a362c73267660431b938e46607"
+      },
+      "alt": "What needs me? marks on example alerts with the can be wrong caveat",
+      "caption": "Judge option marking example alerts with the can be wrong caveat visible.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-kit",
+      "area": "options",
+      "title": "Testing kit option",
+      "preview": {
+        "path": "previews/options/option-kit.webp",
+        "format": "webp",
+        "bytes": 25772,
+        "width": 1120,
+        "height": 703,
+        "sha256": "950079dad0365379c53df111788d0b50f7b6b4dbb6556caddb1811d250b3375b"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-kit.mp4",
+        "mirror_url": null,
+        "bytes": 173265,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 12.73,
+        "codec": "h264-high-yuv420p",
+        "sha256": "353e70929a3e935e1ff2017ac64da96db6f74bcc71ffccad187e0131eb5fb600"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-kit.webp",
+        "bytes": 22914,
+        "width": 1280,
+        "height": 720,
+        "sha256": "e6d6e133ff6db74092cfe1438068922d1273cbc5e3913ebdb29ae0713c6d9312"
+      },
+      "alt": "Testing kit page with log entries, dark mode, big text and a local test page",
+      "caption": "Testing kit page with made-up log entries, display toggles and a local demo page.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-lock",
+      "area": "options",
+      "title": "Lock option",
+      "preview": {
+        "path": "previews/options/option-lock.webp",
+        "format": "webp",
+        "bytes": 19184,
+        "width": 1120,
+        "height": 741,
+        "sha256": "0be2625da73ba92c375cf427894e02a55e5b558e9b7ffa37fabea58824e2f060"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-lock.mp4",
+        "mirror_url": null,
+        "bytes": 131423,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 11.7,
+        "codec": "h264-high-yuv420p",
+        "sha256": "319a914948e65eeef4d32187aa722300f89646602632bfec762d501d2c751496"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-lock.webp",
+        "bytes": 16426,
+        "width": 1280,
+        "height": 720,
+        "sha256": "922c2cfb3a3b591743e69352b0fd438cca50bf6330ffd52f601a5c919f6298ec"
+      },
+      "alt": "Lock option card asking for the phone PIN with a numeric keypad and one-try wording",
+      "caption": "Lock option card with a made-up PIN keypad and one-try wording; no real PIN is entered.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-music",
+      "area": "options",
+      "title": "Music option",
+      "preview": {
+        "path": "previews/options/option-music.webp",
+        "format": "webp",
+        "bytes": 19218,
+        "width": 1120,
+        "height": 703,
+        "sha256": "439cc4ac785918738824b290f124668c741496a1ed05a1532f0180761defa3a0"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-music.mp4",
+        "mirror_url": null,
+        "bytes": 132939,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 12.2,
+        "codec": "h264-high-yuv420p",
+        "sha256": "7590b83eab126c5b99ebd194e5fae35f8f8e0e04d86f32778dff20683d797fbc"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-music.webp",
+        "bytes": 17494,
+        "width": 1280,
+        "height": 720,
+        "sha256": "c7ad805d3ffacd6c22cc428a2d8c724733d03c910d8d2bc1b4169d34ce9c85e4"
+      },
+      "alt": "Phone music controls showing the synthetic Quiet Harbor track and placeholder art",
+      "caption": "Music option controls showing the synthetic Quiet Harbor track by Harbor Demo.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-paper",
+      "area": "options",
+      "title": "Paper option",
+      "preview": {
+        "path": "previews/options/option-paper.webp",
+        "format": "webp",
+        "bytes": 31266,
+        "width": 1120,
+        "height": 804,
+        "sha256": "32b2b7037d80c1378f726484b22234a42f2b7749cbab1ae95ad19f9208181d32"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-paper.mp4",
+        "mirror_url": null,
+        "bytes": 167071,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 13.77,
+        "codec": "h264-high-yuv420p",
+        "sha256": "6a6234c8ddeff0052975249a63a4599ceefd16b937584c6229b6d17a527d9d20"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-paper.webp",
+        "bytes": 23976,
+        "width": 1280,
+        "height": 720,
+        "sha256": "e4e7e1429fb0bdfa374cc349e607bd7120aff0f3ada4071413d534504077c9b4"
+      },
+      "alt": "Page photos selected with a Make PDF action and a searchable PDF preview",
+      "caption": "Paper option selecting two synthetic page photos and producing one searchable PDF.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-quiet",
+      "area": "options",
+      "title": "Quiet option",
+      "preview": {
+        "path": "previews/options/option-quiet.webp",
+        "format": "webp",
+        "bytes": 23554,
+        "width": 1120,
+        "height": 703,
+        "sha256": "c23250e39f5be5755e475c560c4f8c15fba5bd80db7d15f4b56002385f6cfeb0"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-quiet.mp4",
+        "mirror_url": null,
+        "bytes": 136653,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 11.3,
+        "codec": "h264-high-yuv420p",
+        "sha256": "80780c4a6ad7f105afcfad5725321a329d6bde57178fb77756b245b822dd4a07"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-quiet.webp",
+        "bytes": 20906,
+        "width": 1280,
+        "height": 720,
+        "sha256": "9b7fd6791944855d690ec14f94952974dde522d900c85268a2d5e69364078ed0"
+      },
+      "alt": "Do-not-disturb card saying the phone is quiet too with a Keep it ringing button",
+      "caption": "Quiet option showing the do-not-disturb card with a Keep it ringing action.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-ring",
+      "area": "options",
+      "title": "Ring option",
+      "preview": {
+        "path": "previews/options/option-ring.webp",
+        "format": "webp",
+        "bytes": 18406,
+        "width": 1120,
+        "height": 703,
+        "sha256": "e703bb37788dac90948e4ee452164ca13f18de10b887078aa499851750f0d19d"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-ring.mp4",
+        "mirror_url": null,
+        "bytes": 147725,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 12.27,
+        "codec": "h264-high-yuv420p",
+        "sha256": "5def675a4e4972c2af69f605886cc917a37ad693afd4f21638507ab1b59becdb"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-ring.webp",
+        "bytes": 16776,
+        "width": 1280,
+        "height": 720,
+        "sha256": "e584896567fe40329634cc44a977cb7653ae21a18fe797d10de43813faf3dc58"
+      },
+      "alt": "Ring tile for finding the phone with the 30 second ring wording and Stop button",
+      "caption": "Ring option tile with the 30 second ring wording and a Stop ringing button.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "option-search",
+      "area": "options",
+      "title": "Search option",
+      "preview": {
+        "path": "previews/options/option-search.webp",
+        "format": "webp",
+        "bytes": 22574,
+        "width": 1120,
+        "height": 703,
+        "sha256": "de60d2c6a86fd13589e09697884cff0c4ea70eeee140776f6bf26aa597214f00"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/option-search.mp4",
+        "mirror_url": null,
+        "bytes": 170821,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 13.67,
+        "codec": "h264-high-yuv420p",
+        "sha256": "930a9761036bbad2b0ed77d34f692a3958c8bf536234e0738b8bba5cd728cc6e"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/option-search.webp",
+        "bytes": 20562,
+        "width": 1280,
+        "height": 720,
+        "sha256": "324fd6fd01fb0b20aee6a34a798a246f30eb6e584cf7ef299a5dcf1afcb468c1"
+      },
+      "alt": "Gallery search results for a sample word using placeholder images",
+      "caption": "Search option showing example Gallery results for a sample search word using placeholder images.",
+      "embeds": [
+        "docs/options.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "privacy-lock-card",
+      "area": "privacy",
+      "title": "Locked panel",
+      "preview": {
+        "path": "previews/privacy-lock-card.webp",
+        "format": "webp",
+        "bytes": 24602,
+        "width": 1280,
+        "height": 1076,
+        "sha256": "49e1900ec7bdcc29b37e7c92431db6dbc6330709bcf41dbea6d744cfc4930b4a"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/privacy-lock-card.mp4",
+        "mirror_url": null,
+        "bytes": 87872,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 9.8,
+        "codec": "h264-high-yuv420p",
+        "sha256": "4c7656b4a7e97fd52e498b92aa6b24cce9d27a619f3ccb6372553557375e191b"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/privacy-lock-card.webp",
+        "bytes": 12696,
+        "width": 1280,
+        "height": 720,
+        "sha256": "a2ca60534da854f790bdb30ac5f9da7bcf21cceab4642047028d0ace438701db"
+      },
+      "alt": "Locked Pocketside panel reading Locked. Alerts are hidden., with no alert text or file names visible",
+      "caption": "Locked panel hiding alerts and private titles; only a generic example file notice remains visible.",
+      "embeds": [
+        "README.md",
+        "docs/privacy.md",
+        "docs/security.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "setup-lan-qr",
+      "area": "lan-qr",
+      "title": "LAN pairing QR",
+      "preview": {
+        "path": "previews/setup-lan-qr.webp",
+        "format": "webp",
+        "bytes": 77764,
+        "width": 1280,
+        "height": 1563,
+        "sha256": "3e3a8545c3278769ad12de24562cb58d1c7eb890dabb2a3b5bee27ca0de8c26c"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/setup-lan-qr.mp4",
+        "mirror_url": null,
+        "bytes": 129804,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 8.0,
+        "codec": "h264-high-yuv420p",
+        "sha256": "e15ef859c70bb536202434cbde46b4cf6209170f0a5822d17464330105b4a6dc"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/setup-lan-qr.webp",
+        "bytes": 31336,
+        "width": 1280,
+        "height": 720,
+        "sha256": "f30439a4d2615920c54333d8387bbb1282065f74bb8051711257c1d1ed7a85c8"
+      },
+      "alt": "Setup wizard LAN step with a fake QR code, paste-able example link and Copy link button",
+      "caption": "LAN pairing step with a made-up, non-scannable QR and a fake 192.0.2.10 link; not a working pairing code.",
+      "embeds": [
+        "README.md",
+        "docs/setup.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    },
+    {
+      "id": "setup-onboarding",
+      "area": "onboarding",
+      "title": "Setup wizard",
+      "preview": {
+        "path": "previews/setup-onboarding.webp",
+        "format": "webp",
+        "bytes": 18476,
+        "width": 1280,
+        "height": 690,
+        "sha256": "196d0f436ab8da703da13f4e4aa0ffaa046a5638aee52fb1198e9e61c7e643f6"
+      },
+      "still": null,
+      "video": {
+        "url": "https://pocketside.porb.dev/media/v1/videos/setup-onboarding.mp4",
+        "mirror_url": null,
+        "bytes": 104731,
+        "width": 1920,
+        "height": 1080,
+        "duration_s": 13.2,
+        "codec": "h264-high-yuv420p",
+        "sha256": "82aea35b330efe712080e6e588223b38315b8c8b30484cf68d285f88a1c3d80c"
+      },
+      "poster": {
+        "url": "https://pocketside.porb.dev/media/v1/posters/setup-onboarding.webp",
+        "bytes": 12974,
+        "width": 1280,
+        "height": 720,
+        "sha256": "a5154429caa478600a30dc935602097874edc2ed3ef522540d982576b69f8752"
+      },
+      "alt": "Setup wizard Connection step offering Tailscale and this local network as connection choices",
+      "caption": "Setup wizard Connection step; example computer and phone labels only, no live pairing.",
+      "embeds": [
+        "README.md",
+        "docs/setup.md",
+        "docs/media/README.md"
+      ],
+      "demo_data": "made-up",
+      "captured": "2027-01-01"
+    }
+  ],
+  "coverage": {
+    "core": [
+      "core-bar-panel",
+      "core-alerts",
+      "core-mirror",
+      "core-shortcuts",
+      "core-files-options"
+    ],
+    "setup": [
+      "setup-onboarding",
+      "setup-lan-qr"
+    ],
+    "privacy": [
+      "privacy-lock-card"
+    ],
+    "options": {
+      "lock": "option-lock",
+      "apps": "option-apps",
+      "camera": "option-camera",
+      "kit": "option-kit",
+      "paper": "option-paper",
+      "music": "option-music",
+      "quiet": "option-quiet",
+      "ring": "option-ring",
+      "dial": "option-dial",
+      "battery": "option-battery",
+      "folio": "option-folio",
+      "add": "option-add",
+      "search": "option-search",
+      "judge": "option-judge",
+      "calls": "option-calls",
+      "internet": "option-internet"
+    }
+  }
+}

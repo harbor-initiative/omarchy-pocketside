@@ -277,6 +277,10 @@ Off by default.
 
 ## PIN card (option `lock`)
 
+![Locked Pocketside panel reading Locked. Alerts are hidden., with no alert text or file names visible](media/previews/privacy-lock-card.webp)
+
+*Locked panel hiding alerts and private titles; only a generic example file notice remains visible. [Full video (MP4, 1080p, 9.80 s, 87,872 bytes)](https://pocketside.porb.dev/media/v1/videos/privacy-lock-card.mp4).*
+
 Off by default; Android 16 or newer. The lock card is hidden and its command refused while this computer is
 locked. The PIN is typed on this computer for one try and is not kept. It goes to the phone over the link, keys
 are injected only when Android's own secure PIN page is in front. The option's
@@ -296,9 +300,11 @@ Off by default; Android 16 or newer. A click on an alert or its Open button open
 a second screen of the phone. Android does not guard such a window, so directly before it starts the core asks
 the `apps` option's own check; a missing part, a fault, a timeout or any answer but a clear yes starts nothing.
 The computer must be unlocked and the phone either unlocked or unlocked through the `lock` card. Screens that
-forbid screenshots (banking apps, codes) stay black. A swipe-only phone counts as unlocked: whoever picks up such
-a phone, or sits at this computer while it is unlocked, sees the alert's app. A same-user program can send
-`app open` while the computer is unlocked.
+forbid screenshots (banking apps, codes) stay black. A swipe-only phone counts as unlocked: whoever picks up such a phone, or sits at this computer while it is
+unlocked, sees the alert's app. A same-user program can send
+`app open` while the computer is unlocked. While this computer is locked, option windows are hidden and the
+panel, tiles and rows show no private title, text, file or photo name (see the
+[locked-panel preview](media/previews/privacy-lock-card.webp)).
 
 ## Camera
 

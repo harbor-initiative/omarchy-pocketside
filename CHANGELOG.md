@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Docs media gallery.** Added curated lightweight WebP previews for the core, setup, privacy and all 16 options
+  under `docs/media/`, with `docs/media/manifest.json` (canonical inventory) and `docs/media/README.md` (gallery,
+  provenance, budgets and privacy checklist), embedded in the README and docs with full video links to the static
+  hosted MP4s. The previews use made-up data and synthetic state only and make no real-phone validation claim.
+
 ## 0.2.0 — published GitHub release (experimental onboarding)
 
 2027-01-01

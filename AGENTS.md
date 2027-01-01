@@ -33,6 +33,7 @@ Releases are experimental; read the tested/untested status in [README.md](README
 | `options/<name>/` | One self-contained option: `option.json`, Python parts, QML parts, optional `i18n/en.json` and `phone/*.java`. `_`-prefixed folders (`_template`) are examples and are never built. |
 | `system/` | Files installed by `pocketside system` for `calls` / `internet`, with `SHA256SUMS`. |
 | `docs/` | User-facing guides: `setup.md`, `options.md`, `security.md`, `privacy.md`, `limits.md`, `protocol.md`, `uninstall.md`. |
+| `docs/media/` | Curated lightweight previews for the docs and README, with `manifest.json` (canonical inventory) and `README.md` (gallery and validation rules). No full-resolution video. |
 | `tests/` | Sealed tests: `tests/run` runner, `tests/sealed.sh` sandbox, helpers named `_*.py`, fixtures and `bar/` harness. |
 | `.github/workflows/test.yml` | CI: quick sealed tests only, with `contents: read` and no secrets. |
 
@@ -52,6 +53,8 @@ tests/run --strict                          # full sealed suite (long; needs the
 tests/run --no-skips                        # fail if a test cannot run here (pre-release check)
 python3 -I -B service/pocketside help       # read-only CLI usage text
 python3 -m json.tool manifest.json >/dev/null
+python3 -I -B tests/run docs_media_manifest # docs/media manifest, hashes, coverage, budgets
+python3 -m json.tool docs/media/manifest.json >/dev/null
 git diff --check                            # whitespace/conflict check
 ```
 
@@ -89,7 +92,9 @@ git diff --check                            # whitespace/conflict check
   phone numbers, real device models, contacts, alert/message text, calendar data, keys, tokens, certificates,
   pairing QR/token contents, or real screenshots.
 - Use made-up data in tests and examples: `example` names/domains, documentation addresses and `555-01xx` phone
-  numbers. `preview.png` must be rendered from made-up data with metadata stripped.
+  numbers. `preview.png` and every preview under `docs/media/` must be rendered from made-up data with metadata
+  stripped; no live pairing QR/token, real device name, path, host or alert text. Full-resolution videos are hosted
+  outside this repository; see `docs/media/README.md` and `docs/media/manifest.json`.
 - Files and commits name the publisher only as **HARBOR Initiative**. Contributions are accepted under
   MITNC-1.1; add a DCO sign-off (`git commit -s`) to every commit.
 - Report vulnerabilities privately through GitHub's private vulnerability reporting (see [SECURITY.md](SECURITY.md)),
@@ -106,7 +111,8 @@ git diff --check                            # whitespace/conflict check
 - The phone side compiles only against the pinned JDK, build-tools and platform in `phone/versions` plus the
   small stubs in `phone/stubs/` and `options/*/phone/stubs/`.
 - The bar uses Omarchy's and Quickshell's documented QML API (see `bar/OPTIONS.md`); do not copy Omarchy source.
-  Do not add fonts, icons or binaries except `preview.png`.
+  Do not add fonts, icons or other binaries except `preview.png` and curated previews under `docs/media/` listed in
+  `docs/media/manifest.json` (no video, audio, archives, fonts or executables).
 - No symlinks, and no runtime writes into the plugin folder (a write there reloads the bar).
 - Do not commit build output or runtime state: `.apk`, `.dex`, `.jar`, `.zip`, `.class`, `.so`, logs, state files,
   `__pycache__`, model files. `.gitignore` and `.gitattributes` (LF text, binary PNG) are the source of truth.

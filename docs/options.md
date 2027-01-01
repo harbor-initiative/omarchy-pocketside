@@ -6,7 +6,8 @@ loaded, no phone dex is loaded, no app component is enabled, and no timer or chi
 
 All sixteen options are implemented and off by default: `lock`, `apps`, `camera`, `kit`, `paper`, `music`, `quiet`,
 `ring`, `dial`, `battery`, `folio`, `add`, `search`, `judge`, `calls` and `internet`. The exact switch text, bar
-places and packages below come from each `option.json`.
+places and packages below come from each `option.json`. Each option below has a preview image and a full video
+link; see the [media gallery](media/README.md) for all 24 previews, captions and provenance.
 
 Switch options with `pocketside option NAME on|off`, in the panel under **What may it do?** (the core switches can
 also be chosen in setup). `pocketside option` lists every switch and option with one sentence. An option that this
@@ -38,6 +39,10 @@ Common rules:
 
 ## `lock` — Unlock from here
 
+![Lock option card asking for the phone PIN with a numeric keypad and one-try wording](media/previews/options/option-lock.webp)
+
+*Lock option card with a made-up PIN keypad and one-try wording; no real PIN is entered. [Full video (MP4, 1080p, 11.70 s, 131,423 bytes)](https://pocketside.porb.dev/media/v1/videos/option-lock.mp4).*
+
 **Switch text:** "Type your phone's PIN on this computer to unlock it. The PIN goes to your phone for that one try
 and is not kept."
 
@@ -61,6 +66,10 @@ and is not kept."
 
 ## `apps` — Alerts open here
 
+![Alert click opening an example app window beside the Pocketside panel](media/previews/options/option-apps.webp)
+
+*Apps option opening a synthetic Demo Chat window from an example alert. [Full video (MP4, 1080p, 11.80 s, 183,111 bytes)](https://pocketside.porb.dev/media/v1/videos/option-apps.mp4).*
+
 **Switch text:** "A click on an alert, or its Open button, opens the app in a window here, on a second screen of
 your phone. Screens that forbid pictures, like a bank or codes, stay black."
 
@@ -81,6 +90,10 @@ your phone. Screens that forbid pictures, like a bank or codes, stay black."
   [limits.md](limits.md#apps--alerts-open-here).
 
 ## `camera` — Use the phone as a camera
+
+![Camera preview showing a synthetic test pattern instead of a real scene](media/previews/options/option-camera.webp)
+
+*Camera option preview showing the synthetic Harbor Demo test card, not a real scene. [Full video (MP4, 1080p, 11.27 s, 265,912 bytes)](https://pocketside.porb.dev/media/v1/videos/option-camera.mp4).*
 
 **Switch text:** "The phone's camera streams to this computer while you switch it on. The phone and this computer
 show a notice. It goes on when the phone is carried away, until you stop it."
@@ -107,6 +120,10 @@ show a notice. It goes on when the phone is carried away, until you stop it."
   off; CPU figures not measured. See [limits.md](limits.md#camera--use-the-phone-as-a-camera).
 
 ## `kit` — Testing kit
+
+![Testing kit page with log entries, dark mode, big text and a local test page](media/previews/options/option-kit.webp)
+
+*Testing kit page with made-up log entries, display toggles and a local demo page. [Full video (MP4, 1080p, 12.73 s, 173,265 bytes)](https://pocketside.porb.dev/media/v1/videos/option-kit.mp4).*
 
 **Switch text:** "For your own app builds: install them after you confirm, read their logs, set dark mode and big
 text. Web servers on this computer whose port you give become reachable from the phone's browser."
@@ -136,6 +153,10 @@ text. Web servers on this computer whose port you give become reachable from the
 
 ## `paper` — Photos to PDF
 
+![Page photos selected with a Make PDF action and a searchable PDF preview](media/previews/options/option-paper.webp)
+
+*Paper option selecting two synthetic page photos and producing one searchable PDF. [Full video (MP4, 1080p, 13.77 s, 167,071 bytes)](https://pocketside.porb.dev/media/v1/videos/option-paper.mp4).*
+
 **Switch text:** "Choose photos of pages and make one searchable PDF. The pages are read on this computer, in a
 closed box; nothing is sent anywhere."
 
@@ -153,6 +174,10 @@ closed box; nothing is sent anywhere."
 
 ## `music` — Phone music here
 
+![Phone music controls showing the synthetic Quiet Harbor track and placeholder art](media/previews/options/option-music.webp)
+
+*Music option controls showing the synthetic Quiet Harbor track by Harbor Demo. [Full video (MP4, 1080p, 12.20 s, 132,939 bytes)](https://pocketside.porb.dev/media/v1/videos/option-music.mp4).*
+
 **Switch text:** "What the phone plays shows in this computer's media controls, and the media keys steer it. Song
 titles can be seen on a shared screen."
 
@@ -168,6 +193,10 @@ titles can be seen on a shared screen."
   rest. See [limits.md](limits.md#music--phone-music-here).
 
 ## `quiet` — Quiet my phone too
+
+![Do-not-disturb card saying the phone is quiet too with a Keep it ringing button](media/previews/options/option-quiet.webp)
+
+*Quiet option showing the do-not-disturb card with a Keep it ringing action. [Full video (MP4, 1080p, 11.30 s, 136,653 bytes)](https://pocketside.porb.dev/media/v1/videos/option-quiet.mp4).*
 
 **Switch text:** "While Do Not Disturb is on here, your phone goes quiet too. Calls won't ring."
 
@@ -189,6 +218,10 @@ titles can be seen on a shared screen."
 
 ## `ring` — Find my phone
 
+![Ring tile for finding the phone with the 30 second ring wording and Stop button](media/previews/options/option-ring.webp)
+
+*Ring option tile with the 30 second ring wording and a Stop ringing button. [Full video (MP4, 1080p, 12.27 s, 147,725 bytes)](https://pocketside.porb.dev/media/v1/videos/option-ring.mp4).*
+
 **Switch text:** "Makes your phone ring loudly for 30 seconds from here, also when it is on silent."
 
 - **Requirements:** the alerts app; no extra packages. Bar places: `Tile`, `Row`.
@@ -203,6 +236,10 @@ titles can be seen on a shared screen."
   the time of the ringing. No timer at rest. See [limits.md](limits.md#ring--find-my-phone).
 
 ## `dial` — Call numbers on the phone
+
+![Dial card asking to open an example 555 number in the phone dialler](media/previews/options/option-dial.webp)
+
+*Dial option card asking to open a made-up 555-01xx number in the phone dialler. [Full video (MP4, 1080p, 11.63 s, 172,399 bytes)](https://pocketside.porb.dev/media/v1/videos/option-dial.mp4).*
 
 **Switch text:** "A phone number you click here can be put into your phone's dialler. Pocketside asks first, and
 you still press call on the phone."
@@ -219,6 +256,10 @@ you still press call on the phone."
   [limits.md](limits.md#dial--call-numbers-on-the-phone).
 
 ## `battery` — Phone battery notices
+
+![Battery notice showing a full charge and the you left your phone reminder](media/previews/options/option-battery.webp)
+
+*Battery option notices showing a full charge and the you left your phone reminder. [Full video (MP4, 1080p, 12.27 s, 155,028 bytes)](https://pocketside.porb.dev/media/v1/videos/option-battery.mp4).*
 
 **Switch text:** "Tells you when your phone's battery is low or full and, with NetworkManager, when you leave a
 network and your phone stays behind."
@@ -239,6 +280,10 @@ network and your phone stays behind."
 
 ## `folio` — Send to Phone in Folio
 
+![Folio file menu with Send to Phone on an example demo notes file](media/previews/options/option-folio.webp)
+
+*Folio option file menu with Send to Phone on the synthetic demo-notes.txt file. [Full video (MP4, 1080p, 12.27 s, 181,644 bytes)](https://pocketside.porb.dev/media/v1/videos/option-folio.mp4).*
+
 **Switch text:** "Adds \"Send to Phone\" to the file manager's menu. It only sends the files you choose."
 
 - **Requirements:** package `folio`; no bar place. Places `$XDG_DATA_HOME/folio/plugins/pocketside-send/` with
@@ -251,6 +296,10 @@ network and your phone stays behind."
   uninstall or switching the option off. See [limits.md](limits.md#folio--send-to-phone-in-folio).
 
 ## `add` — Quick add
+
+![Quick-add line with kind chips and an example reminder confirmation](media/previews/options/option-add.webp)
+
+*Add option quick-add line with kind chips and a made-up reminder confirmation. [Full video (MP4, 1080p, 12.20 s, 170,254 bytes)](https://pocketside.porb.dev/media/v1/videos/option-add.mp4).*
 
 **Switch text:** "Add a reminder, timer, alarm, event or note to your phone by typing one line here. It is made
 only in your phone's own apps, and only where those apps answer."
@@ -288,6 +337,10 @@ only in your phone's own apps, and only where those apps answer."
 
 ## `search` — Find a photo
 
+![Gallery search results for a sample word using placeholder images](media/previews/options/option-search.webp)
+
+*Search option showing example Gallery results for a sample search word using placeholder images. [Full video (MP4, 1080p, 13.67 s, 170,821 bytes)](https://pocketside.porb.dev/media/v1/videos/option-search.mp4).*
+
 **Switch text:** "Search your phone's photos for what is in them, in the Gallery. The word goes only to your
 phone and is not kept."
 
@@ -314,6 +367,10 @@ phone and is not kept."
   a listed picture while unlocked. See [limits.md](limits.md#search--find-a-photo).
 
 ## `judge` — What needs me?
+
+![What needs me? marks on example alerts with the can be wrong caveat](media/previews/options/option-judge.webp)
+
+*Judge option marking example alerts with the can be wrong caveat visible. [Full video (MP4, 1080p, 13.30 s, 151,906 bytes)](https://pocketside.porb.dev/media/v1/videos/option-judge.mp4).*
 
 **Switch text:** "Marks the alerts that may need you, using a model on your phone. It never answers, deletes,
 opens or calls anything. It can be wrong."
@@ -377,6 +434,10 @@ opens or calls anything. It can be wrong."
 
 ## `calls` — Calls on the phone
 
+![Incoming-call card from Example Name with decline and hang-up buttons](media/previews/options/option-calls.webp)
+
+*Calls option incoming-call card from made-up caller Example Name with decline and hang-up. [Full video (MP4, 1080p, 12.77 s, 149,030 bytes)](https://pocketside.porb.dev/media/v1/videos/option-calls.mp4).*
+
 **Switch text:** "Shows who is calling on your phone and lets you decline or hang up from here. Answering and call
 sound stay on the phone."
 
@@ -426,6 +487,10 @@ sound stay on the phone."
   see [limits.md](limits.md#calls--calls-on-the-phone); the `quiet` option's lease is not changed by calls.
 
 ## `internet` — Phone internet
+
+![Hotspot network card with Example-Hotspot SSID and example connection state](media/previews/options/option-internet.webp)
+
+*Internet option hotspot card with the made-up Example-Hotspot SSID and example state. [Full video (MP4, 1080p, 12.77 s, 145,378 bytes)](https://pocketside.porb.dev/media/v1/videos/option-internet.mp4).*
 
 **Switch text:** "Uses your phone's hotspot on this computer when there is no network. It needs Tailscale and the
 system files this option asks for."

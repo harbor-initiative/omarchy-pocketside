@@ -34,13 +34,15 @@ The repository is public. Do not include:
 
 - your name, username, e-mail, home or work paths, hosts, IP or Tailscale addresses, Wi-Fi/hotspot names, Bluetooth
   addresses, serial numbers, phone numbers, device model, contacts, alert/message text, calendar data, keys,
-  tokens, certificates or real screenshots;
+  tokens, certificates, live pairing QR/link content or real screenshots;
 - comments about your own devices, days, habits or decisions;
 - real phone numbers: use `555-01xx`; names and addresses only from `example`;
 - built output: APKs, dex files, jars, compiled camera programs, model files, logs, state files.
 
-Test examples must be made up. The preview picture must be rendered with made-up data with metadata stripped.
-Before proposing a pull request, read every changed line and check that no private value slipped in.
+Test examples must be made up. `preview.png` and previews under `docs/media/` must be rendered with made-up data
+with metadata stripped; use only the curated lightweight stills listed in `docs/media/manifest.json` (no
+full-resolution video, audio, archives, fonts or executables in the repository). Before proposing a pull request,
+read every changed line and check that no private value slipped in.
 
 ## Dependencies
 
@@ -54,11 +56,13 @@ Before proposing a pull request, read every changed line and check that no priva
   official SDK plus our small stand-ins for unpublished classes). Do not add a dependency that is not pinned
   there.
 - The bar uses Omarchy's and Quickshell's QML API. Do not copy Omarchy source; use the documented parts in
-  `bar/OPTIONS.md`. No font, third-party icon art or binary is added to the repository; `preview.png` is rendered
-  with made-up data and metadata stripped, and `desktop/pocketside.svg` is the project's own drawn icon.
+  `bar/OPTIONS.md`. No font, third-party icon art or other binary is added to the repository; `preview.png` and
+  curated previews under `docs/media/` (listed in `docs/media/manifest.json`) are rendered with made-up data and
+  metadata stripped, and `desktop/pocketside.svg` is the project's own drawn icon.
 - No symlinks; no writes into the plugin folder at run time (a write there reloads the bar).
 - Never put a real LAN address, hostname, pairing token, QR link, certificate fingerprint or `pair.json` content in
-  a test fixture, log, screenshot or commit; use made-up documentation addresses and tokens.
+  a test fixture, log, screenshot, preview or commit; use made-up documentation addresses and tokens. The LAN QR
+  preview in `docs/media/` is a made-up, non-working example and is labelled as such.
 
 ## Tests
 

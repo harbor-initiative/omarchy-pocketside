@@ -5,9 +5,14 @@ Publisher: **HARBOR Initiative**. Licence: **MIT + No Capture License (MITNC-1.1
 open source; see [Licence](#licence).
 
 **Documentation:** [Setup guide](docs/setup.md) · [Options](docs/options.md) · [Privacy](docs/privacy.md) ·
-[Security](docs/security.md) · [Known limits](docs/limits.md) · [Uninstall](docs/uninstall.md) ·
-[Protocol](docs/protocol.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
-[Security policy](SECURITY.md) · [Third-party notices](THIRD-PARTY.md).
+[Security](docs/security.md) · [Media gallery](docs/media/README.md) · [Known limits](docs/limits.md) ·
+[Uninstall](docs/uninstall.md) · [Protocol](docs/protocol.md) · [Changelog](CHANGELOG.md) ·
+[Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Third-party notices](THIRD-PARTY.md).
+
+![Pocketside panel showing an example phone connected at 80%, Clipboard and Sound tiles and example alerts](preview.png)
+
+*Pocketside panel with made-up data: Example phone at 80%, Clipboard and Sound tiles, and example alerts. See the
+[media gallery](docs/media/README.md) for all previews, full videos and provenance.*
 
 > **Removing Pocketside?** From the plugin folder (`~/.config/omarchy/plugins/harbor-initiative.pocketside`) run
 > `pocketside uninstall` **before** `omarchy plugin remove harbor-initiative.pocketside`. Omarchy's
@@ -47,6 +52,7 @@ check a tag or signature. Read `git log` and the tags in the plugin folder befor
 
 ## Contents
 
+- [Preview](#preview)
 - [Requirements](#requirements)
 - [Install](#install)
 - [First-run setup](#first-run-setup)
@@ -59,6 +65,45 @@ check a tag or signature. Read `git log` and the tags in the plugin folder befor
 - [Uninstall](#uninstall)
 - [Licence](#licence)
 - [Development](#development)
+
+## Preview
+
+These stills show the real 0.2.0 interface against synthetic state and made-up data; the full-resolution silent
+videos are hosted separately. See the [media gallery](docs/media/README.md) for all 24 previews, captions,
+budgets and provenance, and [docs/options.md](docs/options.md) for all 16 option videos (each with a preview
+under its option heading).
+
+<img src="docs/media/previews/core-bar-panel.webp" alt="Pocketside bar item with 82% and 5 alerts beside the Demo Phone panel, quick tiles and example alerts" width="420">
+
+*Bar item and open panel with made-up data: Demo Phone at 82%, quick tiles and example alerts. [Full video (MP4, 1080p, 9.57 s, 101,904 bytes)](https://pocketside.porb.dev/media/v1/videos/core-bar-panel.mp4).*
+
+<img src="docs/media/previews/core-alerts.webp" alt="Pocketside panel with the Demo Chat alert expanded, showing Reply, Open on phone, Silence app and Clear" width="420">
+
+*Alert actions with made-up data: the Demo Chat alert row open on the panel with reply and clear controls. [Full video (MP4, 1080p, 9.33 s, 101,873 bytes)](https://pocketside.porb.dev/media/v1/videos/core-alerts.mp4).*
+
+<img src="docs/media/previews/core-mirror.webp" alt="Phone mirror window showing the synthetic Harbor Demo page beside the Pocketside bar item" width="420">
+
+*Phone mirror window with the synthetic Harbor Demo page recorded on a demo phone; made-up data only. [Full video (MP4, 1080p, 8.50 s, 239,207 bytes)](https://pocketside.porb.dev/media/v1/videos/core-mirror.mp4).*
+
+<img src="docs/media/previews/core-shortcuts.webp" alt="Keyboard shortcuts page listing Super+Ctrl chords, anywhere keys and solo keys for Pocketside" width="420">
+
+*Keyboard shortcuts page showing Super+Ctrl chords, anywhere keys and solo keys. [Full video (MP4, 1080p, 8.93 s, 135,872 bytes)](https://pocketside.porb.dev/media/v1/videos/core-shortcuts.mp4).*
+
+<img src="docs/media/previews/core-files-options.webp" alt="What may it do? settings page with Picture and Options switches and short descriptions" width="420">
+
+*What may it do? page with made-up example settings, file transfers and option switches. [Full video (MP4, 1080p, 9.77 s, 198,741 bytes)](https://pocketside.porb.dev/media/v1/videos/core-files-options.mp4).*
+
+<img src="docs/media/previews/setup-onboarding.webp" alt="Setup wizard Connection step offering Tailscale and this local network as connection choices" width="420">
+
+*Setup wizard Connection step; example computer and phone labels only, no live pairing. [Full video (MP4, 1080p, 13.20 s, 104,731 bytes)](https://pocketside.porb.dev/media/v1/videos/setup-onboarding.mp4).*
+
+<img src="docs/media/previews/setup-lan-qr.webp" alt="Setup wizard LAN step with a fake QR code, paste-able example link and Copy link button" width="420">
+
+*LAN pairing step with a made-up, non-scannable QR and a fake 192.0.2.10 link; not a working pairing code. [Full video (MP4, 1080p, 8.00 s, 129,804 bytes)](https://pocketside.porb.dev/media/v1/videos/setup-lan-qr.mp4).*
+
+<img src="docs/media/previews/privacy-lock-card.webp" alt="Locked Pocketside panel reading Locked. Alerts are hidden., with no alert text or file names visible" width="420">
+
+*Locked panel hiding alerts and private titles; only a generic example file notice remains visible. [Full video (MP4, 1080p, 9.80 s, 87,872 bytes)](https://pocketside.porb.dev/media/v1/videos/privacy-lock-card.mp4).*
 
 ## Requirements
 

@@ -40,6 +40,10 @@ has no `--build` option. `setup`, `update` and `uninstall` hold one lock; a seco
 
 ## Wizard steps (0.2.0)
 
+![Setup wizard Connection step offering Tailscale and this local network as connection choices](media/previews/setup-onboarding.webp)
+
+*Setup wizard Connection step; example computer and phone labels only, no live pairing. [Full video (MP4, 1080p, 13.20 s, 104,731 bytes)](https://pocketside.porb.dev/media/v1/videos/setup-onboarding.mp4).*
+
 The wizard mirrors the terminal steps and shows which are already done:
 
 1. **Welcome.** What will happen, prerequisites, that the phone needs unavoidable taps, and that every placed
@@ -348,6 +352,13 @@ APK. `pocketside uninstall` removes the app only when it is signed with this com
 publisher-signed app is left and named, so uninstall it by hand on the phone.
 
 ### LAN mode: QR / link enrollment
+
+![Setup wizard LAN step with a fake QR code, paste-able example link and Copy link button](media/previews/setup-lan-qr.webp)
+
+*LAN pairing step with a made-up, non-scannable QR and a fake 192.0.2.10 link; not a working pairing code. [Full video (MP4, 1080p, 8.00 s, 129,804 bytes)](https://pocketside.porb.dev/media/v1/videos/setup-lan-qr.mp4).*
+
+The QR code and link shown in this preview are a made-up demonstration and are not scannable or usable to pair a
+phone.
 
 In LAN mode the app's certificate is enrolled after the app is installed and its rights are given (setup's
 `exchange` step for LAN). Setup prints a one-time link and draws a QR code in-process (no `qrencode` program is

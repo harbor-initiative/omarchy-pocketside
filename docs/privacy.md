@@ -114,6 +114,10 @@ The full switch texts are in [README.md](../README.md) and [options.md](options.
 
 ## Alerts and login codes
 
+![Locked Pocketside panel reading Locked. Alerts are hidden., with no alert text or file names visible](media/previews/privacy-lock-card.webp)
+
+*Locked panel hiding alerts and private titles; only a generic example file notice remains visible. [Full video (MP4, 1080p, 9.80 s, 87,872 bytes)](https://pocketside.porb.dev/media/v1/videos/privacy-lock-card.mp4).*
+
 The phone app reads notifications and sends them to your own computer only. On Android 15+, with `codes` off,
 setup's rights step revokes the app's right to read sensitive notifications (reconnecting the listener around the
 change), so the app cannot read code text. On Android 14 and lower, or when that right is not granted, the app
@@ -203,8 +207,14 @@ program running as your user can read it. That is accepted and stated in [securi
 
 The public repository contains no private values: only "HARBOR Initiative" as publisher, reserved/made-up test
 values (555-01xx and Ofcom drama numbers, `example.*` and placeholder names, TEST-NET and CGNAT documentation
-addresses), and a preview picture rendered with made-up data with metadata stripped. Nothing else is included in
-the repository.
+addresses), the hero `preview.png`, and the curated lightweight previews under `docs/media/` (with
+`docs/media/manifest.json` and the [media gallery](media/README.md)), all rendered with made-up data and metadata
+stripped. Nothing else is included in the repository. The full-resolution silent MP4 videos and posters are not
+in the repository: they are plain static files on the same `pocketside.porb.dev` no-log site block under
+`/media/v1/`, served as separate linked files with no scripts, cookies, analytics or third-party requests, and
+no player embedded in the download page. As with the download page below, operational logs kept by software
+outside the site block (the Caddy process, host OS/system journal, DNS or hosting provider) can exist and are not
+used for analytics or tracking; the site block adds no access log of its own.
 
 - **GitHub:** hosts this repository and its issues. GitHub's own terms (Section D.4, in force 27 April 2026)
   allow GitHub and its affiliates to train AI on public repositories; the MITNC-1.1 licence cannot change that.

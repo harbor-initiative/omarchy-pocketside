@@ -1,7 +1,9 @@
 # Known limits
 
 This page lists every limit stated for the release: what was tested, what was not, and the behaviour you may
-not expect. Where a feature works only under conditions, they are here.
+not expect. Where a feature works only under conditions, they are here. Preview images and short demo videos for
+the interface and every option are collected in the [media gallery](media/README.md); they show made-up data and
+do not change any limit or tested status on this page.
 
 ## Tested devices and versions
 
