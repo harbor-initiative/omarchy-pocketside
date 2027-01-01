@@ -31,6 +31,7 @@ import fetch
 import pair as pairing
 import phone
 import placed
+import qr
 import settings
 import sign
 import version
@@ -791,15 +792,12 @@ def _host_id(rec):
 
 
 def _terminal_qr(uri):
-    """The pairing URI as a terminal QR code, when qrencode is installed. The URI goes on standard input only."""
-    if not shutil.which("qrencode"):
-        return ""
+    """The pairing URI as a terminal QR code, encoded in-process. The URI stays in memory, never argv or a file.
+    Returns an empty string when the URI cannot be encoded, so setup still prints the link and waits."""
     try:
-        done = subprocess.run(["qrencode", "-t", "ANSIUTF8"], input=uri + "\n", capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=10, check=False)
-    except (OSError, subprocess.TimeoutExpired):
+        return qr.ansi(qr.encode(uri, "M"))
+    except Exception:
         return ""
-    return done.stdout if done.returncode == 0 else ""
 
 
 def exchange_lan(c, p):

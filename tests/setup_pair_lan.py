@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
 # Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
-"""LAN setup QR enrollment: host id, one-time pair.json hash/expiry, URI and QR fields, safe qrencode input, phone
+"""LAN setup QR enrollment: host id, one-time pair.json hash/expiry, URI and in-process terminal QR fields, phone
 certificate pinning, TAKE_OVER on replacement, timeout cleanup, and no token in argv, logs or adb calls."""
 import hashlib
 import json
@@ -20,6 +20,9 @@ import _setup_box as B  # noqa: E402
 import _stand as S  # noqa: E402
 import _stand_setup as SS  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "setup"))
+import qr  # noqa: E402
+
 LAN_IP = "192.168.50.2"
 LAN_LINE = f"3: wlan0    inet {LAN_IP}/24 brd 192.168.50.255 scope global wlan0"
 SETTINGS = ".config/pocketside/settings.json"
@@ -30,19 +33,35 @@ def prepare(box):
     box.fresh()
     box.bin.joinpath("ip").write_text("#!/bin/sh\nprintf '%s\\n' '" + LAN_LINE + "'\n")
     box.bin.joinpath("ip").chmod(0o755)
-    qr_argv = box.root / "qr-argv.txt"
-    qr_stdin = box.root / "qr-stdin.txt"
-    qr = box.bin / "qrencode"
-    qr.write_text("#!/bin/sh\n"
-                  f"printf '%s\\n' \"$@\" > {qr_argv}\n"
-                  f"cat > {qr_stdin}\n"
-                  "printf 'QR-STAND\\n'\n")
-    qr.chmod(0o755)
+    marker = box.root / "qrencode-called.txt"
+    trap = box.bin / "qrencode"
+    trap.write_text(f"#!/bin/sh\nprintf 'called\\n' > {marker}\nprintf 'QR-EXTERNAL\\n'\n")
+    trap.chmod(0o755)
     box.phone_set(pairing=[{"address": "192.0.2.10:37003"}], tailscale_on=False, tailscale_app=False)
     box.computer(tailscale="Stopped")
     (box.home / ".config" / "pocketside").mkdir(parents=True, exist_ok=True)
     (box.home / SETTINGS).write_text(json.dumps({"v": 1, "link": "lan"}) + "\n")
-    return qr_argv, qr_stdin
+    return marker
+
+
+def wait_qr():
+    """A collect stop predicate: wait until the full in-process QR after the pairing URI has been printed."""
+    state = {"expect": None, "seen": 0}
+
+    def stop(line):
+        if state["expect"] is None:
+            found = URI_RE.search(line)
+            if found is not None:
+                state["expect"] = qr.ansi(qr.encode(found.group(0), "M")).splitlines()
+            return False
+        state["seen"] += 1
+        return state["seen"] >= len(state["expect"])
+
+    return stop
+
+
+def strip_ansi(text):
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
 RUNNER = (
@@ -122,10 +141,10 @@ def pin_phone(box, cert, publish=True, replace=False):
 box = B.SetupBox()
 src = box.src
 
-# 1. Full LAN setup with QR enrollment: URI fields, host id, pair.json hash, QR stdin, app.crt and cleanup.
-qr_argv, qr_stdin = prepare(box)
+# 1. Full LAN setup with QR enrollment: URI fields, host id, pair.json hash, in-process QR, app.crt and cleanup.
+qr_trap = prepare(box)
 proc, lines = spawn(box, "123456\n\n\n")
-got, closed = collect(lines, lambda line: "QR-STAND" in line)
+got, closed = collect(lines, wait_qr())
 out = "".join(got)
 uri_match = URI_RE.search(out)
 S.check("LAN setup prints the pairing URI while waiting", not closed and uri_match is not None, out[-500:])
@@ -159,10 +178,13 @@ S.check("pair.json is 0600 and stores only the token hash, expiry and replace fa
         pair_file.exists() and (pair_file.stat().st_mode & 0o777) == 0o600
         and pair == {"hash": hashlib.sha256(token.encode()).hexdigest(), "exp": exp, "replace": False},
         pair)
-S.check("the terminal QR comes from qrencode with the URI on standard input only",
-        "QR-STAND" in out and qr_stdin.exists() and qr_stdin.read_text().strip() == uri
-        and qr_argv.exists() and token not in qr_argv.read_text() and uri not in qr_argv.read_text(),
-        (qr_argv.read_text() if qr_argv.exists() else "missing"))
+expected_qr = qr.ansi(qr.encode(uri, "M"))
+S.check("the terminal QR is rendered in-process for the pairing URI, without calling qrencode",
+        expected_qr in out and "QR-EXTERNAL" not in out and not qr_trap.exists(),
+        (qr_trap.read_text() if qr_trap.exists() else out[-700:]))
+S.check("the terminal QR has the expected half-block shape and does not contain the raw URI text",
+        len(strip_ansi(expected_qr).splitlines()) == (len(qr.encode(uri, "M")) + 1) // 2
+        and uri not in expected_qr and token not in expected_qr)
 
 cert = phone_cert(box)
 pin_phone(box, cert)
@@ -205,7 +227,7 @@ S.check("refusing replacement shows no QR and leaves no token", URI_RE.search(ou
 
 box.phone_set(app_up=False)
 proc, lines = spawn(box, "y\n")
-got, closed = collect(lines, lambda line: "QR-STAND" in line)
+got, closed = collect(lines, wait_qr())
 out = "".join(got)
 m = URI_RE.search(out)
 uri2 = m.group(0) if m else ""
@@ -227,7 +249,7 @@ S.check("replacement re-establishes bridge.crt for the new phone pin",
         (link_dir / "bridge.crt").exists())
 
 # 3. Timeout: no phone scans; setup stops with a plain sentence, clears pair.json and logs expiry.
-qr_argv, qr_stdin = prepare(box)
+qr_trap = prepare(box)
 proc, lines = spawn(box, "123456\n\n\n", pair_wait=1)
 rest, closed = collect(lines, timeout=30)
 out = "".join(rest)
