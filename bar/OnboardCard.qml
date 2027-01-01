@@ -49,6 +49,9 @@ Item {
   readonly property string waitLabel: activeAsk !== null && activeAsk.button !== "" ? activeAsk.button : strings.t("onboard.waitButton")
   readonly property int askDigits: activeAsk !== null && activeAsk.kind === "code" ? activeAsk.digits : 6
   readonly property bool codeReady: activeAsk !== null && activeAsk.kind === "code" && codeDigits.length === askDigits
+  readonly property bool textReady: activeAsk !== null
+    && ((activeAsk.kind === "text" && askText !== "")
+      || (activeAsk.kind === "password" && textInput.text !== ""))
   readonly property string askDefaultText: activeAsk !== null && typeof activeAsk.default === "string" ? activeAsk.default : ""
 
   readonly property var pendingStep: {
@@ -140,12 +143,17 @@ Item {
   }
 
   function clearSecrets() {
+    qrExpiry.stop()
+    activeAsk = null
     activeQr = null
     codeDigits = ""
     askText = ""
     multiSelected = []
     copyNote = ""
+    lastCommand = ""
     copyProc.payload = ""
+    codeInput.text = ""
+    textInput.text = ""
   }
 
   function resetState() {
@@ -162,8 +170,6 @@ Item {
     outcome = ""
     outcomeKind = ""
     clearSecrets()
-    codeInput.text = ""
-    textInput.text = ""
   }
 
   // ---------- the backend process
@@ -197,6 +203,15 @@ Item {
     repeat: false
     onTriggered: if (backend.running) backend.signal(9)
   }
+  Timer {
+    id: qrExpiry
+    repeat: false
+    onTriggered: {
+      if (root.activeQr === null) return
+      if (root.activeQr.kind === "pair" || root.activeQr.kind === "adb") root.requestNewCode()
+      else root.clearSecrets()
+    }
+  }
 
   // Copying the link: the text goes on wl-copy's standard input, never its arguments.
   Process {
@@ -215,8 +230,9 @@ Item {
   }
 
   function writeCommand(obj) {
-    root.lastCommand = JSON.stringify(obj)
-    if (backend.running) backend.write(root.lastCommand + "\n")
+    var line = JSON.stringify(obj)
+    root.lastCommand = ""
+    if (backend.running) backend.write(line + "\n")
   }
 
   function sendCommand(obj) {
@@ -264,15 +280,14 @@ Item {
     hardStop.stop()
     if (root.closing) {
       root.closing = false
+      root.clearSecrets()
       return
     }
     if (!root.sessionActive) return
     root.sessionActive = false
     root.working = false
-    if (root.outcomeKind !== "" || root.outcomeKind === "cancelled") return
-    if (root.refusal !== null) return
-    root.activeAsk = null
     root.clearSecrets()
+    if (root.outcomeKind !== "" || root.refusal !== null) return
     root.outcomeKind = "error"
     root.outcome = strings.t("onboard.backendStopped")
   }
@@ -343,8 +358,10 @@ Item {
     root.stepState = state
     root.statusText = text
     if (state === "done" && root.activeQr !== null) {
+      qrExpiry.stop()
       root.activeQr = null
       root.codeDigits = ""
+      root.lastCommand = ""
       copyProc.payload = ""
     }
     if (root.outcomeKind === "error") { root.outcomeKind = ""; root.outcome = "" }
@@ -353,14 +370,12 @@ Item {
   function onAsk(ev) {
     root.working = false
     if (!idOk(ev.id)) return
-    var kind = Safe.oneOf(ev.kind, ["choice", "confirm", "code", "multi", "wait", "text"], "")
+    var kind = Safe.oneOf(ev.kind, ["choice", "confirm", "code", "multi", "wait", "text", "password"], "")
     if (kind === "") return
-    root.activeQr = null
+    root.clearSecrets()
     root.refusal = null
     root.outcome = ""
     root.outcomeKind = ""
-    root.copyNote = ""
-    copyProc.payload = ""
     var digits = ev.digits
     if (typeof digits !== "number" || !isFinite(digits)) digits = 6
     digits = Math.max(1, Math.min(12, Math.floor(digits)))
@@ -378,16 +393,21 @@ Item {
     } else if (typeof ev.default === "string" || typeof ev.default === "number") {
       def = textOf(ev.default, 200)
     }
-    root.codeDigits = ""
-    root.askText = ""
-    codeInput.text = ""
-    textInput.text = ""
     root.activeAsk = {
       id: ev.id, kind: kind, text: textOf(ev.text, 1000), options: options, default: def,
       digits: digits, confirm: textOf(ev.confirm, 80), cancel: textOf(ev.cancel, 80),
       button: textOf(ev.button, 80)
     }
     Qt.callLater(root.takeFocus)
+  }
+
+  function scheduleQrExpiry() {
+    qrExpiry.stop()
+    if (root.activeQr === null || root.activeQr.expires <= 0) return
+    if (root.activeQr.kind !== "pair" && root.activeQr.kind !== "adb") return
+    var left = root.activeQr.expires * 1000 - Date.now()
+    qrExpiry.interval = Math.max(0, Math.min(left, 2147483647))
+    qrExpiry.start()
   }
 
   function onQr(ev) {
@@ -399,14 +419,12 @@ Item {
     var rows = cleanRows(ev.rows, size)
     if (rows.length !== size) size = 0
     var expires = typeof ev.expires === "number" && isFinite(ev.expires) && ev.expires > 0 ? ev.expires : 0
-    root.activeAsk = null
+    root.clearSecrets()
     root.refusal = null
     root.outcome = ""
     root.outcomeKind = ""
-    root.copyNote = ""
-    root.codeDigits = ""
-    copyProc.payload = ""
     root.activeQr = { kind: kind, text: text, rows: rows, size: size, expires: expires }
+    root.scheduleQrExpiry()
   }
 
   function onRefused(ev) {
@@ -415,10 +433,7 @@ Item {
     var remedy = Safe.oneOf(ev.remedy, ["fallback", "retry", "terminal"], "")
     var text = textOf(ev.text, 2000)
     if (text === "") text = strings.t("onboard.backendStopped")
-    root.activeAsk = null
-    root.activeQr = null
-    root.codeDigits = ""
-    copyProc.payload = ""
+    root.clearSecrets()
     root.outcome = ""
     root.outcomeKind = ""
     root.refusal = { step: step, code: textOf(ev.code, 60), text: text, remedy: remedy }
@@ -427,7 +442,6 @@ Item {
 
   function onCancelled(ev) {
     root.working = false
-    root.activeAsk = null
     root.clearSecrets()
     root.refusal = null
     root.outcomeKind = "cancelled"
@@ -436,7 +450,6 @@ Item {
 
   function onDone(ev) {
     root.working = false
-    root.activeAsk = null
     root.clearSecrets()
     root.refusal = null
     root.done = true
@@ -452,7 +465,7 @@ Item {
       codeInput.forceActiveFocus()
       return
     }
-    if (root.activeAsk !== null && root.activeAsk.kind === "text") {
+    if (root.activeAsk !== null && (root.activeAsk.kind === "text" || root.activeAsk.kind === "password")) {
       textInput.forceActiveFocus()
       return
     }
@@ -480,6 +493,7 @@ Item {
     codeInput.text = ""
     textInput.text = ""
     root.multiSelected = []
+    root.lastCommand = ""
     root.working = true
     root.writeCommand({ cmd: "answer", id: ask.id, value: value })
   }
@@ -497,8 +511,12 @@ Item {
   }
 
   function submitText() {
-    if (root.activeAsk === null || root.activeAsk.kind !== "text") return
-    root.answer(root.askText)
+    if (root.activeAsk === null) return
+    var kind = root.activeAsk.kind
+    if (kind !== "text" && kind !== "password") return
+    var value = kind === "password" ? Safe.str(textInput.text, 200) : root.askText
+    if (value === "") return
+    root.answer(value)
   }
 
   function toggleMulti(value) {
@@ -534,9 +552,8 @@ Item {
   }
 
   function requestNewCode() {
-    root.activeQr = null
-    root.copyNote = ""
-    copyProc.payload = ""
+    if (root.activeQr === null) return
+    root.clearSecrets()
     root.sendCommand({ cmd: "new_qr" })
   }
 
@@ -917,7 +934,7 @@ Item {
         }
 
         Column {
-          visible: root.askKind === "text"
+          visible: root.askKind === "text" || root.askKind === "password"
           width: parent.width
           spacing: Style.spacing.sm
 
@@ -926,16 +943,19 @@ Item {
             objectName: "textInput"
             width: Math.min(parent.width, Style.space(360))
             maximumLength: 200
+            echoMode: root.askKind === "password" ? TextInput.Password : TextInput.Normal
+            inputMethodHints: root.askKind === "password"
+              ? (Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase) : Qt.ImhNone
             Accessible.name: root.activeAsk !== null ? root.activeAsk.text : ""
-            onTextChanged: root.askText = Safe.str(text, 200)
-            onAccepted: if (root.askText !== "") root.submitText()
+            onTextChanged: root.askText = root.askKind === "password" ? "" : Safe.str(text, 200)
+            onAccepted: if (root.textReady) root.submitText()
           }
           Row {
             spacing: Style.spacing.controlGap
 
             Act {
               kind: "filled"
-              enabled: root.askText !== "" && !root.working
+              enabled: root.textReady && !root.working
               text: strings.t("onboard.submit")
               Accessible.role: Accessible.Button
               Accessible.name: strings.t("onboard.submit")

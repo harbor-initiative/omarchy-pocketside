@@ -7,9 +7,12 @@ supported version is 14, so v1 (JAR) and v3 are left out. Keys and
 certificates are made and used by the openssl command; no Java is needed.
 
 Commands:
-  sign.py key FOLDER              make the signing key once, if there is none
+  sign.py key FOLDER [--encrypted] make the signing key once, if there is none
   sign.py sign FOLDER IN OUT      write a signed, aligned copy of IN to OUT
   sign.py digest FILE.apk         print the scheme and the certificate SHA-256
+
+An encrypted key reads its passphrase from the file named by POCKETSIDE_KEY_PASSPHRASE_FILE;
+the passphrase itself is never passed in argv or printed.
 """
 
 import argparse
@@ -56,6 +59,11 @@ OLD_SIGNED = "This APK has old-style (v1) signature files in META-INF. Give this
 NO_KEY = "There is no complete signing key in {0}. Run setup again to make one."
 KEY_MISMATCH = "The key and the certificate in {0} do not match. Move that folder away and run again to make a new key."
 CERT_ONLY = "The folder has a certificate but no private key, so it cannot be used. Move the folder away and run again."
+KEY_LOCKED = "The signing key in {0} is encrypted. Set POCKETSIDE_KEY_PASSPHRASE_FILE to a private file holding its passphrase and run again."
+KEY_PLAIN = "The signing key in {0} is not encrypted. Move that folder away and run again to make an encrypted key."
+PASS_NEEDED = "An encrypted key needs a passphrase. Set POCKETSIDE_KEY_PASSPHRASE_FILE to a private file holding it and run again."
+PASS_BAD = "The passphrase file named by POCKETSIDE_KEY_PASSPHRASE_FILE cannot be read. Check that path and run again."
+PASS_ENV = "POCKETSIDE_KEY_PASSPHRASE_FILE"
 
 
 class Refusal(Exception):
@@ -77,8 +85,41 @@ def openssl(*args, data=None):
     return done.stdout
 
 
+def pass_file():
+    """The passphrase file named by the environment, or None; the passphrase itself never goes in argv or logs."""
+    path = os.environ.get(PASS_ENV, "").strip()
+    if not path:
+        return None
+    if not os.path.isfile(path):
+        raise Refusal(PASS_BAD)
+    return path
+
+
+def key_encrypted(key):
+    try:
+        with open(key, "rb") as f:
+            head = f.read(128)
+    except OSError:
+        return False
+    return b"ENCRYPTED PRIVATE KEY" in head.split(b"\n", 1)[0]
+
+
+def passin_of(key):
+    """openssl options that give a key's passphrase from the passphrase file, never from argv itself."""
+    if not key_encrypted(key):
+        return []
+    path = pass_file()
+    if path is None:
+        raise Refusal(KEY_LOCKED.format(key.parent))
+    return ["-passin", "file:" + path]
+
+
 def spki_of_key(key):
-    return openssl("pkey", "-in", str(key), "-pubout", "-outform", "DER")
+    return openssl("pkey", "-in", str(key), *passin_of(key), "-pubout", "-outform", "DER")
+
+
+def sign_data(key, data):
+    return openssl("dgst", "-sha256", "-sign", str(key), *passin_of(key), data=data)
 
 
 def spki_of_cert(cert):
@@ -90,18 +131,25 @@ def cert_der(cert):
     return openssl("x509", "-in", str(cert), "-outform", "DER")
 
 
-def make_key(folder, subject=SUBJECT):
+def make_key(folder, subject=SUBJECT, encrypted=False):
     """Make the key and certificate, or finish a pair that an earlier run left half-made.
 
     The key is written first and renamed into place, so a key file that exists
     is always complete; a missing certificate beside it is then made from it.
     """
+    key, cert = folder / KEY_NAME, folder / CERT_NAME
+    if encrypted and key.exists() and not key_encrypted(key):
+        raise Refusal(KEY_PLAIN.format(folder))
+    pass_path = pass_file() if encrypted else None
+    if encrypted and pass_path is None:
+        raise Refusal(PASS_NEEDED)
     folder.mkdir(parents=True, exist_ok=True)
     os.chmod(folder, 0o700)
-    key, cert = folder / KEY_NAME, folder / CERT_NAME
     if key.exists() and cert.exists():
         if spki_of_key(key) != spki_of_cert(cert):
             raise Refusal(KEY_MISMATCH.format(folder))
+        os.chmod(key, 0o600)
+        os.chmod(cert, 0o600)
         print("The signing key in %s is complete; nothing was changed." % folder)
         return
     if cert.exists():
@@ -113,14 +161,21 @@ def make_key(folder, subject=SUBJECT):
     if key.exists():
         print("Finishing a signing key that an earlier run left half-made.")
     else:
-        tmp = folder / ("." + KEY_NAME + ".tmp-%d" % pid)      # the umask of the key command makes it 0600
-        openssl("genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", str(tmp))
+        tmp = folder / ("." + KEY_NAME + ".tmp-%d" % pid)
+        args = ["genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256"]
+        if encrypted:
+            args += ["-aes-256-cbc", "-pass", "file:" + pass_path]
+        openssl(*args, "-out", str(tmp))
+        os.chmod(tmp, 0o600)
         os.replace(tmp, key)
+        os.chmod(key, 0o600)
         print("Made a new signing key in %s; only your user can read it." % folder)
     tmp = folder / ("." + CERT_NAME + ".tmp-%d" % pid)
-    openssl("req", "-new", "-x509", "-key", str(key), "-subj", subject,
+    openssl("req", "-new", "-x509", "-key", str(key), *passin_of(key), "-subj", subject,
             "-days", str(CERT_DAYS), "-sha256", "-out", str(tmp))
+    os.chmod(tmp, 0o600)
     os.replace(tmp, cert)
+    os.chmod(cert, 0o600)
 
 
 def load_key(folder):
@@ -132,6 +187,8 @@ def load_key(folder):
         raise Refusal(KEY_MISMATCH.format(folder))
     if key.stat().st_mode & 0o077:                 # another user could sign with it
         raise Refusal(KEY_OPEN.format(folder))
+    if folder.stat().st_mode & 0o077:
+        os.chmod(folder, 0o700)
     return key, cert_der(cert), spki
 
 
@@ -340,7 +397,7 @@ def v2_block(body, cd, count, key, cert, spki):
     signed = digests + certs + lp(b"")
     # ECDSA signatures are random, so signing twice gives two valid files.
     # The release keeps the file it signed, so determinism is not needed here.
-    signature = openssl("dgst", "-sha256", "-sign", str(key), data=signed)
+    signature = sign_data(key, signed)
     signatures = lp(lp(struct.pack("<I", ECDSA_SHA256) + lp(signature)))
     signer = lp(signed) + signatures + lp(spki)
     value = lp(lp(signer))
@@ -362,7 +419,10 @@ def signing_pairs(data, cd_off):
         length = struct.unpack_from("<Q", data, p)[0]
         if length < 4 or p + 8 + length > end:
             raise Refusal(DAMAGED)
-        pairs[struct.unpack_from("<I", data, p + 8)[0]] = data[p + 12:p + 8 + length]
+        block_id = struct.unpack_from("<I", data, p + 8)[0]
+        if block_id in pairs:
+            raise Refusal(DAMAGED)
+        pairs[block_id] = data[p + 12:p + 8 + length]
         p += 8 + length
     return pairs
 
@@ -438,7 +498,9 @@ def cmd_digest(path):
 def main(argv):
     parser = argparse.ArgumentParser(description="Sign an unsigned APK with APK Signature Scheme v2.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("key", help="make the signing key once").add_argument("folder")
+    key_cmd = commands.add_parser("key", help="make the signing key once")
+    key_cmd.add_argument("folder")
+    key_cmd.add_argument("--encrypted", action="store_true", help="encrypt the private key at rest")
     sign = commands.add_parser("sign", help="write a signed, aligned copy")
     sign.add_argument("folder")
     sign.add_argument("src")
@@ -449,7 +511,7 @@ def main(argv):
         if args.command == "key":
             old_mask = os.umask(0o077)
             try:
-                make_key(Path(args.folder))
+                make_key(Path(args.folder), encrypted=args.encrypted)
             finally:
                 os.umask(old_mask)
             return 0

@@ -78,7 +78,7 @@ server = S.Server({"/pkg.zip": ok_route, "/short.zip": short_route, "/grow.zip":
                    "/declared-big.zip": answer(archive + b"0123456789", headers={})}, cert, _key)
 plain = S.Server({"/pkg.zip": ok_route})
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 
 
 def release_for(url, sha=want_sha, size=len(archive)):

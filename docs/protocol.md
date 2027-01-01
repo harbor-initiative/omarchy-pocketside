@@ -1,6 +1,6 @@
 # Protocol
 
-This page describes the link between the computer and the phone as the code behaves now. One version (`0.1.1`)
+This page describes the link between the computer and the phone as the code behaves now. One version (`0.2.0`)
 and one protocol number (`proto: 1`) are carried by the plugin, service, helper and app. The protocol number is
 included in every first line; it counts up only when something breaks between versions.
 
@@ -34,8 +34,9 @@ included in every first line; it counts up only when something breaks between ve
 
 ## LAN QR pairing payload and enrollment
 
-LAN setup creates a version-1 pairing URI (the terminal prints the URI and, when `qrencode` is installed, a QR
-rendering of the same URI):
+LAN setup creates a version-1 pairing URI (terminal setup prints the URI and draws a QR rendering of the same URI
+in-process with `setup/qr.py`; the 0.2.0 wizard sends the URI as a `qr` event and draws it; no external `qrencode`
+program is used):
 
 ```
 pocketside://pair?v=1&id=<16hex>&fp=<64hex>&ep=<ipv4:port[,ipv4:port]>&token=<32hex>&exp=<unix-seconds>
@@ -103,7 +104,7 @@ Every connection sends one JSON line first, then JSON lines (`\n` terminated) un
 - **Bridge and app control first line** (phone to computer):
 
   ```json
-  {"v":1,"proto":1,"version":"0.1.1","who":"bridge","stream":"control","boot":"<id>"}
+  {"v":1,"proto":1,"version":"0.2.0","who":"bridge","stream":"control","boot":"<id>"}
   ```
 
   `who` is `bridge` or `app`. `boot` is a short identifier for this phone boot (at most 32 characters). A missing
@@ -112,7 +113,7 @@ Every connection sends one JSON line first, then JSON lines (`\n` terminated) un
   A data stream must arrive on a one-time ticket the computer handed out, once, within 15 s; otherwise it is
   closed. A `door` stream of the helper has `"door": <port>` and no ticket (see `kit` below).
 - **Computer to app:** on each app control stream the computer first sends
-  `{"v":1,"proto":1,"version":"0.1.1","who":"computer","stream":"control"}`. Until the app has it, the app
+  `{"v":1,"proto":1,"version":"0.2.0","who":"computer","stream":"control"}`. Until the app has it, the app
   answers nothing but `ping`. After it the computer sends `hello` with `options` and `codes`
   (`"codes": true|false`, only with the switch on and on Android 15+ where the code right exists). Switching
   `codes` runs `pocketside setup rights --auto` in the background over Pocketside's own adb server: on Android
@@ -291,8 +292,8 @@ against its own adb server:
   serial (not a pinned identity). Pair only on a network you trust.
 - Setup's `call` commands go as argument lists (never a shell on the computer); shell lines on the phone are
   quoted and answers are bounded data. In LAN mode setup writes `host=<first LAN address>` and the configured
-  `port` to the helper's `config`; the QR payload generation never passes the token/URI as an argument (URI goes
-  to `qrencode` on standard input).
+  `port` to the helper's `config`; the QR payload generation never passes the token/URI as an argument (the URI is
+  encoded in-process by `setup/qr.py`, not passed to any program).
 - Unpairing uses the helper's `Unpair` class (from the phone's paired-devices list): without `go` it only counts
   `listed N, matching M`; with `go` it removes exactly one matching entry. It compares both the full public key
   and its upper-case colon MD5, and acts only on exactly one match.

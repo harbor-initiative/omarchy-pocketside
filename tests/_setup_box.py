@@ -22,9 +22,9 @@ import _stand_setup as SS  # noqa: E402
 
 REPO = Path(os.environ.get("PK_SETUP_SRC") or HERE.parent)   # a copy to test instead, when set
 CHILD = HERE / "_setup_child.py"
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 ARCHIVE = f"pocketside-phone-{VERSION}.zip"
-READY_PHONE = {"tailscale_on": True, "tailscale_app": True, "app_code": 101}
+READY_PHONE = {"tailscale_on": True, "tailscale_app": True, "app_code": 200}
 # desktop/ is left out: its window module calls the installed window manager and launcher, which no test runs; the
 # desktop test puts its own stand-in in place of it
 COPY_SKIP = {"tests", ".git", "__pycache__", "phone/release.json", "desktop"}

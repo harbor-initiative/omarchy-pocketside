@@ -8,11 +8,14 @@ wizard UI talks to: one JSON object per line on standard input and output, drivi
 the shared setup lock. No terminal or sudo is started here, no pairing token or password is put on a command line or
 in a progress sentence, and nothing is written beside the code.
 """
+import collections
 import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
+import time
 
 sys.dont_write_bytecode = True
 
@@ -28,6 +31,19 @@ TERMINAL_FALLBACK = "Run setup in a terminal: pocketside setup"
 # the step ids the wizard UI shows; setup's own step ids are mapped onto these
 STATE_STEPS = ("welcome", "transport", "computer", "pair", "tailscale", "keys", "bridge", "app", "rights",
                "connect", "choices", "desktop", "check")
+PAIR_FILES = ("pair.json", "pair-phone.crt")
+
+
+class _RenewQr(Exception):
+    """The QR wait was asked for a fresh code: stop that attempt and run its step again."""
+
+
+def _file_ident(path):
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino, st.st_mtime_ns, st.st_size)
 
 
 def _remedy(code):
@@ -95,7 +111,7 @@ def _ask_specs():
         setup.APP_ASK: {"id": "app", "kind": "confirm", "text": setup.APP_ASK,
                         "confirm": "Install", "cancel": "Leave it out"},
         setup.HOTSPOT_NAME: {"id": "hotspot_name", "kind": "text", "text": setup.HOTSPOT_NAME},
-        setup.HOTSPOT_KEY: {"id": "hotspot_key", "kind": "text", "text": setup.HOTSPOT_KEY},
+        setup.HOTSPOT_KEY: {"id": "hotspot_key", "kind": "password", "text": setup.HOTSPOT_KEY},
         setup.OPEN_ASK: {"id": "begin", "kind": "confirm", "text": setup.OPEN_ASK,
                          "confirm": "Begin", "cancel": "Leave"},
         pairing.ASK: {"id": "pair_code", "kind": "code", "text": pairing.ASK, "digits": 6},
@@ -141,15 +157,25 @@ class OnboardFrontend:
     def say(self, text):
         if self.stopping:
             return
+        self.session.qr_kind = None
         self.session.send({"event": "step", "id": self.step, "state": "running", "text": str(text)})
 
     def emit(self, event, **fields):
+        if event == "qr":
+            kind = fields.get("kind")
+            self.session.qr_kind = kind if kind in ("pair", "adb") else None
+            if self.session.qr_kind is not None:
+                self.session.own_qr_run = True
+                self.session.note_pair_owned()
+        else:
+            self.session.qr_kind = None
         self.session.send({"event": event, **fields})
 
     def ask(self, question):
         spec = _ask_specs().get(question)
         if spec is None:
             spec = {"id": "question", "kind": "text", "text": question}
+        self.session.qr_kind = None
         self.session.send({"event": "ask", **spec})
         while True:
             req = self.session.read_request()
@@ -165,10 +191,13 @@ class OnboardFrontend:
                 self.stopping = True
                 self.session.quit_requested = True
                 raise setup._Stopped()
+            if cmd == "new_qr":
+                continue
             if cmd == "answer" and req.get("id", spec["id"]) == spec["id"]:
                 return _answer(question, req.get("value"))
 
     def refused(self, code, text):
+        self.session.qr_kind = None
         self.session.send({"event": "refused", "step": self.step, "code": str(code), "text": str(text),
                            "remedy": _remedy(code)})
 
@@ -184,6 +213,14 @@ class OnboardSession:
     def __init__(self):
         self.frontend = OnboardFrontend(self)
         self.quit_requested = False
+        self.qr_kind = None
+        self.last_step = ""
+        self.own_qr_run = False
+        self.pair_baseline = {}
+        self.pair_owned = {}
+        self.cv = threading.Condition()
+        self.queue = collections.deque()
+        self.reader = None
 
     def send(self, event):
         try:
@@ -192,21 +229,100 @@ class OnboardSession:
         except (BrokenPipeError, OSError):
             self.quit_requested = True
 
+    def _read_loop(self):
+        try:
+            while True:
+                line = sys.stdin.readline()
+                if not line:
+                    break
+                line = line.strip()
+                if not line:
+                    req = {}
+                else:
+                    try:
+                        req = json.loads(line)
+                    except ValueError:
+                        req = {}
+                    if not isinstance(req, dict):
+                        req = {}
+                with self.cv:
+                    self.queue.append(req)
+                    self.cv.notify_all()
+        except (OSError, KeyboardInterrupt, ValueError):
+            pass
+        finally:
+            with self.cv:
+                self.queue.append(None)
+                self.cv.notify_all()
+
     def read_request(self):
-        try:
-            line = sys.stdin.readline()
-        except (OSError, KeyboardInterrupt):
-            return None
-        if not line:
-            return None
-        line = line.strip()
-        if not line:
-            return {}
-        try:
-            req = json.loads(line)
-        except ValueError:
-            return {}
-        return req if isinstance(req, dict) else {}
+        with self.cv:
+            while not self.queue:
+                self.cv.wait()
+            return self.queue.popleft()
+
+    def _pump_wait(self):
+        """Handle control commands that arrive while setup waits (QR wait, connection wait)."""
+        with self.cv:
+            while self.queue:
+                req = self.queue[0]
+                if req is None:
+                    self.queue.popleft()
+                    self.quit_requested = True
+                    raise setup._Stopped()
+                cmd = req.get("cmd") if isinstance(req, dict) else None
+                if cmd in ("cancel", "quit"):
+                    self.queue.popleft()
+                    if cmd == "quit":
+                        self.quit_requested = True
+                    raise setup._Stopped()
+                if cmd == "new_qr" and self.qr_kind in ("pair", "adb"):
+                    self.queue.popleft()
+                    raise _RenewQr()
+                return
+
+    def _wait_for(self, check, limit, pause=0.5):
+        """setup.wait_for while the session is running: wakes for new_qr/cancel/quit and notes owned pair files."""
+        end = time.monotonic() + limit
+        while not check():
+            self.note_pair_owned()
+            self._pump_wait()
+            if check():
+                return True
+            left = end - time.monotonic()
+            if left <= 0:
+                return False
+            with self.cv:
+                self.cv.wait(min(pause, left))
+        self.note_pair_owned()
+        return True
+
+    def _pair_snapshot(self):
+        out = {}
+        for name in PAIR_FILES:
+            ident = _file_ident(common.LINK / name)
+            if ident is not None:
+                out[name] = ident
+        return out
+
+    def note_pair_owned(self):
+        if not self.own_qr_run:
+            return
+        current = self._pair_snapshot()
+        for name, ident in current.items():
+            if self.pair_baseline.get(name) != ident:
+                self.pair_owned[name] = ident
+
+    def _clear_owned_pair_files(self):
+        for name, ident in list(self.pair_owned.items()):
+            path = common.LINK / name
+            if _file_ident(path) != ident:
+                continue
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        self.pair_owned = {}
 
     def inspect(self):
         self.send({
@@ -224,23 +340,40 @@ class OnboardSession:
         except Exception:
             return False
 
-    def run(self, req):
-        step = req.get("step")
-        names = [name for name, _, _ in setup.STEPS]
-        if step in ("welcome", "transport"):
-            self.frontend.step = step
-            self.frontend.stopping = False
-            self.send({"event": "step", "id": step, "state": "running"})
-            try:
+    def _run_transport(self, step):
+        self.frontend.step = step
+        self.frontend.stopping = False
+        self.send({"event": "step", "id": step, "state": "running"})
+        try:
+            with setup._lock(False):
                 c = setup.Ctx(False, self.frontend.say, False, self.frontend)
                 c.label = "This computer"
                 setup.choose_link(c)
-            except setup._Stopped:
-                self.frontend.interrupted()
-                return
-            if self.frontend.stopping:
-                return
-            self.send({"event": "step", "id": step, "state": "done"})
+        except placed.Busy as e:
+            self.frontend.refused("busy", e.text)
+            return
+        except setup.Refused as e:
+            self.frontend.refused(e.code or "failed", e.text)
+            return
+        except (OSError, ValueError):
+            self.frontend.refused("failed", setup.STEP_BROKE)
+            return
+        except (KeyboardInterrupt, setup._Stopped):
+            self.frontend.interrupted()
+            return
+        if self.frontend.stopping:
+            return
+        self.send({"event": "step", "id": step, "state": "done"})
+
+    def run(self, req):
+        step = req.get("step")
+        if isinstance(step, str) and step:
+            self.last_step = step
+        names = [name for name, _, _ in setup.STEPS]
+        self.own_qr_run = False
+        self.qr_kind = None
+        if step in ("welcome", "transport"):
+            self._run_transport(step)
             return
         requested = step
         run_step = "connected" if step == "connect" else step
@@ -252,14 +385,38 @@ class OnboardSession:
         self.frontend.step = requested
         self.frontend.stopping = False
         self.send({"event": "step", "id": requested, "state": "running"})
-        code = setup.run(step=run_step, say=self.frontend.say, frontend=self.frontend)
+        while True:
+            self.own_qr_run = False
+            self.qr_kind = None
+            self.pair_baseline = self._pair_snapshot()
+            try:
+                code = setup.run(step=run_step, say=self.frontend.say, frontend=self.frontend)
+                break
+            except _RenewQr:
+                self.frontend.stopping = False
+                self.note_pair_owned()
+                continue
+        self.qr_kind = None
         if code:
             return                      # refused/cancelled already sent by the frontend hooks
         self.send({"event": "step", "id": requested, "state": "done"})
         if run_step == "check":
             self.send({"event": "done", "text": setup.finish_text(setup.Ctx(False, lambda text: None, False))})
 
+    def retry(self, req):
+        step = req.get("step")
+        if not isinstance(step, str) or not step:
+            step = self.last_step
+        if isinstance(step, str) and step:
+            self.run({"step": step})
+        else:
+            self.inspect()
+
     def main(self):
+        orig_wait_for = setup.wait_for
+        setup.wait_for = self._wait_for
+        self.reader = threading.Thread(target=self._read_loop, daemon=True)
+        self.reader.start()
         try:
             while True:
                 req = self.read_request()
@@ -271,6 +428,10 @@ class OnboardSession:
                         self.inspect()
                     elif cmd == "run":
                         self.run(req)
+                    elif cmd == "retry":
+                        self.retry(req)
+                    elif cmd == "new_qr":
+                        pass            # handled during the QR wait; nothing to renew otherwise
                     elif cmd == "cancel":
                         self.send({"event": "cancelled", "text": CANCELLED})
                         self.quit_requested = True
@@ -283,7 +444,9 @@ class OnboardSession:
                 if self.quit_requested:
                     break
         finally:
-            setup._clear_pair_files()
+            setup.wait_for = orig_wait_for
+            self.qr_kind = None
+            self._clear_owned_pair_files()
         return 0
 
 
@@ -303,10 +466,10 @@ def launch(standalone=False):
     qml = plugin_qml if plugin_qml.is_file() else (data_qml if data_qml.is_file() else None)
     shell = shutil.which("quickshell")
     if qml is not None and shell:
-        env = None
+        env = dict(os.environ, POCKETSIDE_STANDALONE="1")
         if qml == data_qml:
             plugin = setup.PLUGIN if (setup.PLUGIN / "bar").is_dir() else setup.SRC
-            env = dict(os.environ, POCKETSIDE_PLUGIN=str(plugin),
+            env.update(POCKETSIDE_PLUGIN=str(plugin),
                        POCKETSIDE_SERVICE=str(setup.DATA / "current" / "service" / "pocketside"))
         try:
             subprocess.Popen([shell, "--path", str(qml)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

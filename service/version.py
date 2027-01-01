@@ -3,5 +3,5 @@
 """The version of this copy of Pocketside and the number of the link's protocol. The build copies VERSION into
 the app; a test compares it with manifest.json."""
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 PROTO = 1

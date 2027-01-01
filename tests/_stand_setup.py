@@ -65,7 +65,7 @@ def publish(st):
     up = helper_running(st)
     phone = {"name": st.get("model"), "model": st.get("model"), "connected": up, "bridge": up,
              "app": bool(st.get("app_up")) and up, "battery": 80, "charging": False, "locked": st.get("locked")}
-    body = {"v": 1, "time": int(time.time()), "version": "0.1.1", "proto": 1, "phone": phone,
+    body = {"v": 1, "time": int(time.time()), "version": "0.2.0", "proto": 1, "phone": phone,
             "screen": {"state": "closed", "error": None}, "needs": None, "ready": [], "broken": [], "on": {}}
     tmp = folder / "state.json.tmp"
     tmp.write_text(json.dumps(body))
@@ -246,7 +246,7 @@ def app_process(st, args):
     return base.app_process(st, args)
 
 
-APP_CODE_NOW = 101          # the version code of this copy's app: 0.1.1 as phone/build.sh counts it
+APP_CODE_NOW = 200          # the version code of this copy's app: 0.2.0 as phone/build.sh counts it
 
 
 def phone(name, args):

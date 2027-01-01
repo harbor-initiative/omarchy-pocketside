@@ -29,21 +29,27 @@ advertisement is sent for the link.
 
 Folders come from the XDG variables with their usual defaults. Nothing is written in the plugin folder.
 
-The unreleased 0.2.0 onboarding wizard (`pocketside onboard`, bar **Set up**) talks to the existing setup code over a
+The 0.2.0 onboarding wizard (`pocketside onboard`, bar **Set up**) talks to the existing setup code over a
 local newline-delimited JSON pipe on standard input/output. It writes only the same config/state files setup
-already uses and adds no separate wizard data record. The one-time `pocketside://pair` URI, QR matrix, pairing token
-and ADB six-digit/QR password are held in memory only while their screen or step is active; they are never put in a
-file, log, process argument, error text or QML console output. Closing or cancelling clears the pairing record and
-runs the same cleanup as terminal setup. The wizard also refuses to open or stay open while the computer is locked.
-The in-process QR encoder replaces the optional `qrencode` program for both terminal and wizard QR drawing.
+already uses and adds no separate wizard data record. The one-time `pocketside://pair` URI, QR matrix and pairing
+token are held in memory only while their screen or step is active; they are never put in a file, log, process
+argument, error text or QML console output. ADB pairing uses the six-digit code from the phone's pairing page in
+both the wizard and terminal setup; there is no ADB QR password or ADB pairing QR flow in 0.2.0. The wizard's
+**Copy link** button puts the pairing URI (including its token) on the Wayland clipboard with `wl-copy --sensitive`;
+Pocketside does not clear the clipboard automatically, and clipboard managers may retain it (the token is
+single-use and expires after 10 minutes). Closing or cancelling clears the pairing record and runs the same
+cleanup as terminal setup. The wizard also refuses to open or stay open while the computer is locked. The
+in-process QR encoder draws the LAN pairing QR in terminal setup and the wizard; no `qrencode` program is used.
 
 ## LAN pairing token and transport lifecycle
 
 - **Pairing link/QR:** the `pocketside://pair` URI contains the computer certificate fingerprint, first LAN
   address/port, opaque host id, single-use 32-hex token and expiry. Setup prints it to the terminal and draws the
   same URI as a terminal QR with the built-in encoder; the 0.2.0 wizard renders it as a QR in the overlay (or
-  standalone window) with the paste-able link. The token is never logged, passed as a command argument or written
-  to `events.log`, and it never leaves the process except as the QR/link shown to you.
+  standalone window) with the paste-able link and a **Copy link** button. Copying puts the URI on the Wayland
+  clipboard with the sensitive hint (`wl-copy --sensitive`) and Pocketside does not clear it automatically;
+  clipboard managers may retain it. The token is never logged, passed as a command argument or written to
+  `events.log`, and it never leaves the process except as the QR/link shown to you or copied by your click.
 - **Host record:** `~/.config/pocketside/link/pair.json` (600) stores only the token's SHA-256 hash, its expiry
   (600 s after issue) and the replace flag; it never stores the token itself. It is active only in LAN mode:
   the service clears it in Tailscale mode (which never uses the pairing context) and removes stale, expired or
@@ -175,6 +181,8 @@ program running as your user can read it. That is accepted and stated in [securi
 - `held/` files wait at most 10 minutes; search previews and option lists are dropped after 10 minutes, on lock, on
   phone loss or when the option stops.
 - A copied login code lasts 60 seconds on the clipboard.
+- A copied pairing link stays on the clipboard until you replace it or a clipboard manager clears it; Pocketside
+  does not clear it automatically. The token is single-use and expires after 10 minutes.
 - `events.log` keeps 7 days.
 - `RUN/internet-install.conf` is deleted by `sudo pocketside system internet` after reading it; the phone helper's
   log is fixed words only, capped at 100 KB and removed with the phone folder at uninstall.
@@ -210,31 +218,37 @@ the repository.
   HTTP, no data in the request) and `https://1.1.1.1/cdn-cgi/trace` (Cloudflare's trace service, HTTPS). These
   reveal your computer's IP address to those services as any web request does. No other data is sent. When the
   option is off, nothing is requested.
-- **The hosted download page (0.2.0, unreleased):** `https://pocketside.porb.dev/` is a static, self-contained
-  `index.html` with inline CSS and system fonts: no JavaScript, no analytics, no cookies, no third-party fonts or
-  subresources, no `Set-Cookie`, and no outbound request when the page renders. The Caddy site block for
-  `pocketside.porb.dev` is configured with **no `log` directive**, so the site writes no access log. Server and TLS
+- **The hosted download page (0.2.0):** `https://pocketside.porb.dev/` serves the signed 0.2.0 page and release
+  files (the GitHub release `v0.2.0` is published; 0.1.1 is the previous release). The page is
+  a static, self-contained `index.html` with inline CSS and system fonts: no JavaScript, no analytics, no cookies,
+  no third-party fonts or subresources, no `Set-Cookie`, and no outbound request when the page renders. The Caddy
+  site block for `pocketside.porb.dev` is configured with **no `log` directive**, so the site writes no access log.
+  Server and TLS
   software outside the site block (the Caddy process, host OS/system journal, DNS or hosting provider) can keep
   ordinary operational logs; those are not used for analytics or tracking, and the site block adds no access log of
   its own. Serving any request necessarily exposes your IP address to the server's network stack as with any HTTPS
   site. The page and release files contain no pairing token, account, personal data or private key: only the
   version, versionCode, APK size/SHA-256, signer certificate SHA-256 fingerprint, checksums, public certificate and
   links to the public repository/docs; the public repository's `phone/download.json` and the site's `latest.json`
-  share the same schema-1 fields (placeholder `"signed": false` with null values until release). The page's only
+  share the same signed schema-1 fields (0.2.0, versionCode 200, 147,766 bytes, APK SHA-256 and publisher
+  certificate fingerprint), and the repository pins that fingerprint in `phone/publisher.sha256`. The page's only
   external links are user-clicked links to the source and documentation; nothing is embedded from another origin.
-  Checksums and the detached signature are generated on the signing machine and re-verified on the host after
-  upload (`sha256sum -c` and `openssl`; `setup/publisher.py verify SITE` checks the whole tree).
+  Checksums and the detached `SHA256SUMS.sig` / `latest.json.sig` signatures are generated on the signing machine
+  and re-verified on the host after upload (`sha256sum -c` and `openssl`; `setup/publisher.py verify SITE` checks
+  the whole tree, signatures and pinned fingerprint).
 - **Android install gates (0.2.0):** Google Play Protect, Samsung Auto Blocker, Android's unknown-source and
   restricted-settings screens, and Android Developer Verification are Android/OEM security services outside
   Pocketside's control. Play Protect may scan a browser-installed APK and may send app details to Google; the
   restricted-settings and Auto Blocker screens can block installation, updates or notification access until you
   change the phone's settings or follow Google's official Developer Verification flow. Pocketside has no
   telemetry and cannot bypass, pre-accept or automate these gates.
-- **Publisher signing (0.2.0, unreleased):** the public repository and download page may hold only the public
-  publisher certificate and its SHA-256 fingerprint; the private publisher signing key is offline, encrypted,
-  backed up separately and never in the repository, CI, this computer's runtime state or the web host. The
-  publisher key authenticates the APK package only, not any pairing link or TLS identity. The computer-side adb
-  path keeps signing its locally pushed app with this computer's local key. See [security.md](security.md).
+- **Publisher signing (0.2.0):** the public repository and download page may hold only the public publisher
+  certificate, its pinned SHA-256 fingerprint (`phone/publisher.sha256`) and signed artifacts; the private
+  publisher signing key is offline, may be encrypted at rest (passphrase read from the file named by
+  `POCKETSIDE_KEY_PASSPHRASE_FILE`, never from argv, an environment value, logs or errors), backed up separately
+  and never in the repository, CI, this computer's runtime state or the web host. The publisher key authenticates
+  the APK package only, not any pairing link or TLS identity. The computer-side adb path keeps signing its locally
+  pushed app with this computer's local key. See [security.md](security.md).
 - **Tailscale (optional transport):** in the default transport Tailscale carries the link and the phone/computer
   addresses on its tailnet; its own privacy policy and tailnet ACLs apply, and Pocketside adds no firewall rule for
   it. In LAN mode Tailscale is not used for the link (the `internet` option still requires it). LAN mode uses

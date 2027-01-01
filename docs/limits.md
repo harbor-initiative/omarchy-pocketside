@@ -5,11 +5,14 @@ not expect. Where a feature works only under conditions, they are here.
 
 ## Tested devices and versions
 
-- **0.2.0 onboarding is unreleased and experimental.** The latest published release is 0.1.1. The wizard,
-  computer-generated ADB pairing QR, browser install, publisher-signed APK, 0.1.x-to-0.2.0 migration and hosted
-  page at `https://pocketside.porb.dev/` have not yet completed the real-phone proof, privacy/security review and
-  clean gates; only the 0.1.1 validation below is recorded. Until then, treat every 0.2.0 flow as untested on a
-  real phone.
+- **0.2.0 onboarding is experimental; 0.2.0 is the latest published GitHub release and 0.1.1 is the previous
+  release.** The signed 0.2.0 APK and metadata are hosted at `https://pocketside.porb.dev/`, and the repository
+  release `v0.2.0` (including the phone archive in `phone/release.json`) is published. The wizard, browser
+  install, publisher-signed APK, 0.1.x-to-0.2.0 migration and hosted page have not yet completed the real-phone
+  proof; only the 0.1.1 validation below is recorded. Treat every 0.2.0 flow as untested on a real phone.
+  Computer-generated ADB pairing QR (`WIFI:T:ADB`), install QR and wizard ADB QR flows are not implemented in
+  0.2.0; ADB pairing uses the phone's six-digit code and the wizard shows only the LAN pairing QR. They are
+  documented later improvements.
 - **One phone, one computer.** Pocketside has only ever run on one Android phone with Android 17 and one Omarchy
   computer. Other phones are **untested**, including other makers and other Android versions on a real phone.
 - **LAN transport and QR pairing** are implemented and covered by sealed tests. The product QR pairing flow and
@@ -30,17 +33,19 @@ not expect. Where a feature works only under conditions, they are here.
   and the computer is unlocked once. Alerts come back without that.
 - **scrcpy 5.0.1** is the tested version. Another version works, but setup and `pocketside check` say "not tested
   with this version".
-- **Phone part release:** `phone/release.json` names `pocketside-phone-0.1.1.zip` (507,952 bytes, SHA-256
-  `c077cdfc…98e078f`) in the `v0.1.1` release; setup/update download it over HTTPS and check its size, SHA-256 and `SHA256SUMS`. Building locally
-  with `pocketside setup --build` needs a JDK and Android SDK you install yourself. The 0.2.0 publisher-signed
-  browser APK and the static page's checksums/fingerprint are separate from that archive and publish only at
-  release; `phone/download.json` (and the site's `latest.json`, same schema-1 fields) carries `"signed": false`
-  with null bytes/SHA-256/fingerprint placeholders until the release is signed and staged. Note versionCode for
-  0.2.0 follows `phone/build.sh` (`major*10000 + minor*100 + patch` = 200, not 20000).
+- **Phone part release:** `phone/release.json` names the 0.2.0 archive `pocketside-phone-0.2.0.zip`
+  (507,952 bytes, SHA-256 `39376233…0f5811`) for the published `v0.2.0` release; setup/update download it over
+  HTTPS and check its size, SHA-256 and `SHA256SUMS`. Building locally with `pocketside setup --build` needs a
+  JDK and Android SDK you install yourself. The 0.2.0 publisher-signed browser APK is separate from that
+  archive and is hosted: `phone/download.json` and the site's `latest.json` carry the same signed schema-1
+  metadata (0.2.0, versionCode 200, 147,766 bytes, APK SHA-256 and publisher certificate fingerprint);
+  `setup/publisher.py verify` checks the site tree, detached `latest.json.sig` and pin against
+  `phone/publisher.sha256`. Note versionCode for 0.2.0 follows `phone/build.sh`
+  (`major*10000 + minor*100 + patch` = 200, not 20000).
 
 ## Pairing and access
 
-- **Onboarding wizard surface (0.2.0, unreleased).** The in-plugin Qt Quick overlay is the primary surface, with a
+- **Onboarding wizard surface (0.2.0).** The in-plugin Qt Quick overlay is the primary surface, with a
   standalone Qt Quick window as fallback and terminal setup as the last resort. If the overlay cannot be summoned
   or rendered, `pocketside onboard` tries the standalone window and then prints the terminal setup command;
   `pocketside setup` always works independently. The wizard never writes into the plugin folder, never starts a
@@ -48,13 +53,15 @@ not expect. Where a feature works only under conditions, they are here.
   computer. Long pairing QR scannability at typical display scaling has **not yet been validated on a real
   camera**; the paste-able link and terminal setup remain the fallback. Cancelling or timeout clears the pairing
   record. The wizard's `pocketside onboard` command does not run project code on the command line with secrets,
-  and QR/link/token/ADB passwords stay in memory only while their screen is active.
-- **ADB pairing QR (0.2.0, unreleased).** The wizard's generated `WIFI:T:ADB;...` pairing QR requires the phone's
-  Wireless-debugging QR scanner, the same local network and working mDNS (`_adb-tls-pairing._tcp`); guest Wi-Fi,
-  client isolation, VPN-only paths or mDNS blocking break it. The exact accepted password length/charset and
-  whether the tested phone completes without another confirmation are still part of the real-phone proof, so the
-  six-digit pairing code remains the fallback. The QR password is passed to `adb pair` on standard input only and
-  never logged or put in argv.
+  and the on-screen QR/link/token stay in memory only while their screen is active. **Copy link** puts the
+  pairing URI (including its token) on the Wayland clipboard with the sensitive hint (`wl-copy --sensitive`);
+  Pocketside does not clear the clipboard automatically, and clipboard managers may retain it. The token is
+  still single-use and expires after 10 minutes.
+- **ADB pairing QR, install QR and wizard ADB QR (not in 0.2.0).** ADB pairing uses the six-digit code shown on
+  the phone's *Pair device with pairing code* page over the local network, in both the wizard and terminal setup.
+  A computer-generated `WIFI:T:ADB;...` pairing QR, a QR for downloading or installing the APK, and their wizard
+  flows are documented later improvements, not implemented in 0.2.0. There is no ADB QR password or QR flow; the
+  six-digit SPAKE2 code is the only ADB pairing path.
 - **Custom pairing scheme (0.2.0 review item).** `pocketside://pair` is not ownership-verified by Android; another
   app could register the same scheme. The explicit **Pair** tap, pinned computer certificate fingerprint,
   single-use short-lived token and phone-side replace confirmation are the mitigations. A verified HTTPS App Link
@@ -139,14 +146,15 @@ not expect. Where a feature works only under conditions, they are here.
 - **Developer options and Wireless debugging** are turned off by you on the phone after uninstall; Pocketside
   does not turn them off.
 
-## Browser install, Android gates and signing (0.2.0, unreleased)
+## Browser install, Android gates and signing (0.2.0)
 
 - **Browser install is not silent and does not remove adb.** Android requires the user to open the downloaded APK,
   allow **Install unknown apps** for that browser (a Settings round-trip), tap **Install**, and handle any Play
-  Protect/Auto Blocker prompt. The wizard's browser path replaces only the app install step; the computer setup
-  still needs Wireless debugging and adb over the local network to pair the phone and install/start the helper.
-  Features that need the helper (screen, alerts, sharing, options) still need that setup; a browser-installed app
-  alone does not complete setup.
+  Protect/Auto Blocker prompt. The signed 0.2.0 APK is available on the download page for manual browser install;
+  setup's app step still pushes an app signed on this computer over adb, and the wizard shows no install QR. The
+  computer setup still needs Wireless debugging and adb over the local network to pair the phone and
+  install/start the helper. Features that need the helper (screen, alerts, sharing, options) still need that
+  setup; a browser-installed app alone does not complete setup.
 - **Google Play Protect** may warn, block or scan apps from outside the Play Store and may send app details (and
   related device/network information) to Google. It can also be turned on/off or configured by the user/device
   policy. This is Android's security service, not Pocketside telemetry; Pocketside cannot bypass it and does not
@@ -164,24 +172,26 @@ not expect. Where a feature works only under conditions, they are here.
   region/device and can change. Pocketside gives no bypass advice; verify current Google help and register the
   publisher before any region requires it. The exact behavior on the tested phone has not been recorded.
 - **Publisher signing and migration:** the 0.2.0 browser APK uses one offline publisher key (EC P-256, APK
-  Signature Scheme v2). Android cannot update a 0.1.x app signed on each computer with it in place, and v2 has no
-  proof-of-rotation lineage for many unrelated local keys; uninstall the old app (which erases its app data and
-  old pairing), install the 0.2.0 APK, and re-pair. The package ID stays
-  `io.github.harbor_initiative.pocketside`; downgrade is refused by Android. A locally signed adb-pushed app and
-  the publisher-signed APK also cannot update each other in place. Losing the publisher key means every installed
-  0.2.0 app must be uninstalled/reinstalled under a new key. The app does not check which key signed it; the
-  computer detects the installed certificate against its local key and the published publisher fingerprint. The
-  real-phone migration and `INSTALL_FAILED_UPDATE_INCOMPATIBLE` handling still need the proof sitting.
+  Signature Scheme v2; verification accepts only a single v2 signer block). The key may be encrypted at rest
+  (`--encrypted`), with the passphrase read from the file named by `POCKETSIDE_KEY_PASSPHRASE_FILE`; the
+  repository pins the publisher certificate fingerprint in `phone/publisher.sha256`. Android cannot update a
+  0.1.x app signed on each computer with it in place, and v2 has no proof-of-rotation lineage for many unrelated
+  local keys; uninstall the old app (which erases its app data and old pairing), install the 0.2.0 APK, and
+  re-pair. The package ID stays `io.github.harbor_initiative.pocketside`; downgrade is refused by Android. A
+  locally signed adb-pushed app and the publisher-signed APK also cannot update each other in place. Losing the
+  publisher key means every installed 0.2.0 app must be uninstalled/reinstalled under a new key. The app does not
+  check which key signed it; the computer detects the installed certificate against its local key and the pinned
+  publisher fingerprint. The real-phone migration and `INSTALL_FAILED_UPDATE_INCOMPATIBLE` handling still need
+  the proof sitting.
   `pocketside uninstall` removes the app only when it is signed with this computer's key; a browser-installed
   publisher-signed app is left in place and named, so remove it by hand on the phone (Settings > Apps >
   Pocketside > Uninstall), which also erases its app data and pairing.
-- **Hosted static page (0.2.0, unreleased):** publication and the live check are not done yet. Before release the
-  page must be verified live for valid HTTPS, no redirect to a tracking domain, no cookies/`Set-Cookie`, no
-  third-party subresources, no outbound requests when rendered, configured security/cache/MIME headers, no `log`
-  directive in the site block, and checksums matching the served bytes. The page is static and has no JavaScript;
-  server/TLS/system operational logs outside the site block are still possible and are not used for analytics.
-  The publisher key and its backups are offline; only the public certificate/fingerprint and signed artifacts go
-  on the host.
+- **Hosted static page (0.2.0):** `https://pocketside.porb.dev/` serves the signed 0.2.0 page and release files
+  (`latest.json` has `"signed": true`, version `0.2.0`); the repository `v0.2.0` release is published. The
+  page is static and has no JavaScript; server/TLS/system operational logs outside the site block are still
+  possible and are not used for analytics. The publisher key and its backups are offline (the key may be
+  encrypted at rest); only the public certificate/fingerprint, pinned `phone/publisher.sha256` and signed
+  artifacts go on the host.
 
 ## Alerts, login codes and clipboard
 

@@ -179,7 +179,7 @@ class Peer:
     """A stand-in for the phone's helper ("bridge") or the alerts app. It dials the service over TLS with its
     certificate, says its first line, and answers each verb the way the phone does, unless `silent` is set."""
 
-    def __init__(self, box, who="bridge", cert=None, key=None, proto=1, version="0.1.1", stream="control",
+    def __init__(self, box, who="bridge", cert=None, key=None, proto=1, version="0.2.0", stream="control",
                  silent=False, first=None):
         self.box, self.who, self.silent = box, who, silent
         self.cert = cert or box.config / "link" / f"{who}.crt"

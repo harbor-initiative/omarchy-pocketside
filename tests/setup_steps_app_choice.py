@@ -59,7 +59,7 @@ box.phone_set(app_code=90)
 code, text = B.child(src, "app", 0, stdin="")
 S.check("an older app of ours is replaced: the sentence, then the new one goes on",
         code == 0 and APP_UPDATE in text and DONE in text and len(installs()) == 2
-        and box.phone_state().get("app_code") == 101, (code, text.strip()[-200:]))
+        and box.phone_state().get("app_code") == 200, (code, text.strip()[-200:]))
 code, text = B.child(src, "app", 0, stdin="")
 S.check("an app of this version stays: no install, no sentence about it",
         code == 0 and DONE in text and APP_UPDATE not in text and len(installs()) == 2,
@@ -68,7 +68,7 @@ S.check("an app of this version stays: no install, no sentence about it",
 C.start()
 C.ready("app")
 B.child(src, "app", 0, stdin="\n")
-box.phone_set(app_code=110)
+box.phone_set(app_code=210)
 code, text = B.child(src, "app", 0, stdin="")
 S.check("a newer app of ours stays: no install, no sentence about it, the run goes on",
         code == 0 and DONE in text and APP_UPDATE not in text and len(installs()) == 1,

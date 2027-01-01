@@ -13,7 +13,7 @@ import _lib as L  # noqa: E402
 
 box = L.Box().start()
 try:
-    nop = json.dumps({"v": 1, "who": "bridge", "stream": "control", "boot": "x", "version": "0.1.1"}).encode() + b"\n"
+    nop = json.dumps({"v": 1, "who": "bridge", "stream": "control", "boot": "x", "version": "0.2.0"}).encode() + b"\n"
     p = L.Peer(box, first=nop).dial()
     s = box.wait_state(lambda s: (s.get("needs") or {}).get("code") == "phone_old", 8)
     L.check("no protocol number: the link is kept and needs says phone_old", bool(s))

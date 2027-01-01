@@ -5,6 +5,7 @@ transport and switches asks, idempotent steps, verbatim refusals, lock contentio
 cancel during an ask and during the LAN QR wait, the QR event's matrix/fields, and no URI/token in progress text,
 logs or argv; no terminal/sudo and no writes in the plugin folder."""
 import fcntl
+import hashlib
 import json
 import os
 import queue
@@ -131,6 +132,9 @@ S.check("ask events expose the exact terminal answer tokens for transport and sw
         and [o["value"] for o in specs[setup.CHOICE_ASK]["options"]] == [str(n) for n in range(1, 9)]
         and specs[setup.CHOICE_ASK]["default"] == [],
         (specs[setup.LINK_ASK], specs[setup.CHOICE_ASK]))
+S.check("the hotspot password ask is a password kind, not plain text",
+        specs[setup.HOTSPOT_KEY]["kind"] == "password" and specs[setup.HOTSPOT_NAME]["kind"] == "text",
+        specs[setup.HOTSPOT_KEY])
 S.check("ask answer normalisation keeps exact answers and maps wizard confirms to terminal tokens",
         OB._answer(setup.CHOICE_ASK, "1 4") == "1 4"
         and OB._answer(setup.CHOICE_ASK, ["clipboard", "photos"]) == "1 4"
@@ -175,6 +179,16 @@ S.check("check refusal passes the existing sentence through verbatim with a reme
         refused is not None and refused["step"] == "check" and refused["code"] == "check"
         and refused["text"] == "The keys are missing. Run setup again."
         and refused["remedy"] == "retry", refused)
+
+s.send({"cmd": "retry", "step": "check"})
+evs, refused = s.until(lambda e: e.get("event") == "refused")
+S.check("retry with a step reruns that step and sends the same refusal",
+        refused is not None and refused["step"] == "check" and refused["code"] == "check", refused)
+
+s.send({"cmd": "retry"})
+evs, refused = s.until(lambda e: e.get("event") == "refused")
+S.check("retry without a step reruns the last step",
+        refused is not None and refused["step"] == "check" and refused["code"] == "check", refused)
 
 s.send({"cmd": "run", "step": "computer"})
 evs, ask = s.until(lambda e: e.get("event") == "ask")
@@ -256,6 +270,11 @@ lock_file = lock_dir / "setup.lock"
 lock_file.touch(mode=0o600)
 with open(lock_file, "a") as held:
     fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    s.send({"cmd": "run", "step": "transport"})
+    evs, refused = s.until(lambda e: e.get("event") == "refused", timeout=20)
+    S.check("transport choice waits on and respects the shared setup lock",
+            refused is not None and refused["step"] == "transport" and refused["code"] == "busy"
+            and refused["remedy"] == "retry", refused)
     s.send({"cmd": "run", "step": "computer"})
     evs, refused = s.until(lambda e: e.get("event") == "refused", timeout=20)
     S.check("lock contention refuses with the existing busy sentence",
@@ -268,6 +287,24 @@ code, out, err = s.finish()
 S.check("quit ends the session cleanly with no stderr", code == 0 and err == "", (code, err[-300:]))
 S.check("session progress and refusal lines never carry a token or pairing URI", events_clean(
     [json.loads(line) for line in out.splitlines() if line.strip()], "", ""))
+link_dir = box.home / ".config/pocketside/link"
+link_dir.mkdir(parents=True, exist_ok=True)
+concurrent_pair = link_dir / "pair.json"
+concurrent_phone = link_dir / "pair-phone.crt"
+concurrent_pair.write_text('{"hash":"concurrent","exp":1,"replace":false}\n')
+concurrent_phone.write_text("concurrent phone cert\n")
+pair_before = (concurrent_pair.read_bytes(), concurrent_phone.read_bytes())
+s = Session(box)
+s.send({"cmd": "inspect"})
+s.until(lambda e: e.get("event") == "state")
+s.send({"cmd": "run", "step": "transport"})
+evs, done = s.until(lambda e: e.get("event") == "step" and e.get("state") == "done")
+s.send({"cmd": "quit"})
+code, out, err = s.finish()
+S.check("an idle session and a transport run leave another process's pair files alone",
+        done is not None and code == 0
+        and (concurrent_pair.read_bytes(), concurrent_phone.read_bytes()) == pair_before,
+        (code, concurrent_pair.exists(), concurrent_phone.exists(), pair_before))
 box.cleanup()
 
 # ---------- 3. Unknown exception becomes STEP_BROKE, without a traceback.
@@ -337,6 +374,17 @@ pair_file = box.home / ".config/pocketside/link/pair.json"
 S.check("the LAN wait has written pair.json hash only while the QR is shown",
         token and TOKEN_RE.fullmatch(token) is not None and pair_file.exists()
         and token not in pair_file.read_text(), pair_file.exists())
+s.send({"cmd": "new_qr"})
+renew_evs, qr2 = s.until(lambda e: e.get("event") == "qr", timeout=60)
+uri2 = qr2["text"] if qr2 else ""
+token2 = urllib.parse.parse_qs(urllib.parse.urlparse(uri2).query).get("token", [""])[0] if uri2 else ""
+pair2 = json.loads(pair_file.read_text()) if pair_file.exists() else {}
+S.check("new_qr reissues a fresh pairing QR and replaces pair.json instead of cancelling",
+        qr2 is not None and qr2["kind"] == "pair" and token2 and token2 != token
+        and isinstance(qr2.get("expires"), int) and qr2["expires"] > time.time()
+        and pair2.get("hash") == hashlib.sha256(token2.encode()).hexdigest()
+        and not any(e.get("event") == "cancelled" for e in renew_evs), (qr2 and list(qr2)[:6], pair2))
+uri, token = uri2, token2
 s.send({"cmd": "cancel"})
 s.proc.send_signal(signal.SIGTERM)
 _, cancelled = s.until(lambda e: e.get("event") == "cancelled", timeout=20)

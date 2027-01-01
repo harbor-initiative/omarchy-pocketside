@@ -7,11 +7,16 @@ APK and the checksum manifest, and is kept offline by its owner. This tool reuse
 Scheme v2 signer and never copies a private key anywhere: only public artifacts are written to the release folder.
 
 Commands:
-  publisher.py key FOLDER                     make the publisher key and certificate once
+  publisher.py key FOLDER [--encrypted]       make the publisher key and certificate once
   publisher.py release KEY_FOLDER APK VERSION VERSION_CODE SITE [--base-url URL]
                                               sign APK and write releases/<version>/ and latest.json under SITE
-  publisher.py verify SITE [--version VERSION] check latest.json, checksums, signature, certificate and APK
+  publisher.py verify SITE [--version VERSION] [--pinned PATH]
+                                              check latest.json, its signature, checksums, pinned certificate and APK
   publisher.py fingerprint CERT               print a certificate's SHA-256 fingerprint
+
+The trusted anchor is the public file phone/publisher.sha256: the SHA-256 fingerprint of the publisher certificate.
+A signed latest.json has a detached latest.json.sig beside it signed by the publisher key.
+An encrypted publisher key reads its passphrase file from POCKETSIDE_KEY_PASSPHRASE_FILE, never from argv or logs.
 """
 import argparse
 import contextlib
@@ -33,11 +38,15 @@ import sign  # noqa: E402
 SCHEMA = 1
 SUBJECT = "/CN=Pocketside publisher key"
 BASE_URL = "https://pocketside.porb.dev"
+EXPECTED_HOST = urllib.parse.urlsplit(BASE_URL).netloc
 CERT_NAME = "publisher-cert.pem"
 CERT_SHA_NAME = "publisher-cert.sha256"
 SUMS_NAME = "SHA256SUMS"
 SIG_NAME = "SHA256SUMS.sig"
 LATEST_NAME = "latest.json"
+LATEST_SIG_NAME = "latest.json.sig"
+PINNED_NAME = "publisher.sha256"
+PINNED_PATH = Path(__file__).resolve().parent.parent / "phone" / PINNED_NAME
 APK_NAME = "pocketside-{version}.apk"
 VERSION = re.compile(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}")
 SHA = re.compile(r"[0-9a-f]{64}")
@@ -56,6 +65,10 @@ BYTES_BAD = "The file {name} does not match the size or SHA-256 its metadata nam
 SIG_BAD = "The checksum manifest signature does not verify with the publisher certificate."
 CERT_BAD = "The publisher certificate fingerprint does not match publisher-cert.sha256."
 CERT_SHA_BAD = "The publisher certificate's fingerprint does not match the signer fingerprint in latest.json."
+PINNED_BAD = "The pinned publisher fingerprint in phone/publisher.sha256 is missing or damaged."
+PINNED_MISMATCH = "The publisher signer fingerprint does not match the pinned fingerprint in phone/publisher.sha256."
+LATEST_SIG_BAD = "The latest.json signature does not verify with the publisher certificate."
+APK_BLOCKS_BAD = "The APK has a signing block other than v2 (v3 or unknown), which this tool does not accept."
 APK_UNSIGNED = "The APK has no APK Signature Scheme v2 block this tool can read."
 APK_SIGNATURE_BAD = "The APK's v2 signature does not verify."
 APK_DIGEST_BAD = "The APK's v2 content digest does not match the file."
@@ -65,6 +78,18 @@ KEY_IN_PUBLIC = "The publishing key folder is inside the public repository. Keep
 
 class Refusal(sign.Refusal):
     """Stops the tool with one plain sentence; nothing is written."""
+
+
+def pinned_fingerprint(path=None):
+    """The pinned publisher certificate fingerprint from phone/publisher.sha256 (or an explicit file)."""
+    path = Path(path) if path is not None else PINNED_PATH
+    try:
+        text = path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        raise Refusal(PINNED_BAD) from None
+    if not SHA.fullmatch(text):
+        raise Refusal(PINNED_BAD)
+    return text
 
 
 def sha256_bytes(data):
@@ -124,7 +149,7 @@ def validate_meta(data):
         if parts is None:
             raise Refusal(URL_BAD)
         hosts.add(parts.netloc)
-    if len(hosts) != 1:
+    if hosts != {EXPECTED_HOST}:
         raise Refusal(URL_BAD)
     if not data["signed"]:
         if data["bytes"] is not None or data["sha256"] is not None or data["signer_sha256"] is not None:
@@ -170,11 +195,11 @@ def _key_folder(folder):
     return Path(folder)
 
 
-def cmd_key(folder):
+def cmd_key(folder, encrypted=False):
     folder = _key_folder(folder)
     old_mask = os.umask(0o077)
     try:
-        sign.make_key(folder, subject=SUBJECT)
+        sign.make_key(folder, subject=SUBJECT, encrypted=encrypted)
     finally:
         os.umask(old_mask)
 
@@ -224,7 +249,7 @@ def publish(key_folder, apk, version, version_code, site, base_url=BASE_URL):
         _write(tmp / CERT_SHA_NAME, (fingerprint + "\n").encode())
         sums = _sums_text(tmp, REQUIRED_SUMS(apk_name)).encode()
         _write(tmp / SUMS_NAME, sums)
-        signature = sign.openssl("dgst", "-sha256", "-sign", str(key_folder / sign.KEY_NAME), data=sums)
+        signature = sign.sign_data(key_folder / sign.KEY_NAME, sums)
         _write(tmp / SIG_NAME, signature)
         for name in (apk_name, CERT_NAME, CERT_SHA_NAME, SUMS_NAME, SIG_NAME):
             os.chmod(tmp / name, 0o644)
@@ -237,7 +262,10 @@ def publish(key_folder, apk, version, version_code, site, base_url=BASE_URL):
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    sign.write_new(site / LATEST_NAME, (json.dumps(meta, indent=2) + "\n").encode())
+    latest = (json.dumps(meta, indent=2) + "\n").encode()
+    latest_sig = sign.sign_data(key_folder / sign.KEY_NAME, latest)
+    sign.write_new(site / LATEST_SIG_NAME, latest_sig)
+    sign.write_new(site / LATEST_NAME, latest)
     return meta
 
 
@@ -297,9 +325,11 @@ def _signed_data(data):
     """Pull (cert_der, spki, digest, signature, signed_bytes) out of the single v2 signer."""
     total, cd_off, end = sign.end_record(data)
     pairs = sign.signing_pairs(data, cd_off)
-    block = pairs.get(sign.V2_BLOCK_ID)
-    if block is None:
+    if not pairs:
         raise Refusal(APK_UNSIGNED)
+    if set(pairs) != {sign.V2_BLOCK_ID}:
+        raise Refusal(APK_BLOCKS_BAD)
+    block = pairs[sign.V2_BLOCK_ID]
     signers = _lp_one(block)
     signer = _lp_one(signers)
     signed_len = _u32(signer, 0)
@@ -360,13 +390,15 @@ def verify_apk_v2(apk):
     return sha256_bytes(cert_der)
 
 
-def verify(site, version=None):
+def verify(site, version=None, pinned=None):
     """Check a published site folder's latest.json and release files; return the verified metadata."""
+    pinned_fp = pinned_fingerprint(pinned)
     site = Path(site)
     latest = site / LATEST_NAME if site.is_dir() else site
     try:
-        data = json.loads(latest.read_text())
-    except (OSError, ValueError):
+        latest_bytes = latest.read_bytes()
+        data = json.loads(latest_bytes.decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
         raise Refusal(META_BAD) from None
     validate_meta(data)
     if not data["signed"]:
@@ -389,10 +421,18 @@ def verify(site, version=None):
         written = (release / CERT_SHA_NAME).read_text().strip()
     except (OSError, UnicodeDecodeError):
         raise Refusal(CERT_BAD) from None
+    if fingerprint != pinned_fp:
+        raise Refusal(PINNED_MISMATCH)
     if written != fingerprint:
         raise Refusal(CERT_BAD)
     if data["signer_sha256"] != fingerprint:
         raise Refusal(CERT_SHA_BAD)
+    try:
+        latest_sig = latest.with_name(LATEST_SIG_NAME).read_bytes()
+    except OSError:
+        raise Refusal(LATEST_SIG_BAD) from None
+    if not _verify_detached(cert_path, latest_bytes, latest_sig):
+        raise Refusal(LATEST_SIG_BAD)
     try:
         sums_bytes = (release / SUMS_NAME).read_bytes()
         sums = _parse_sums(sums_bytes.decode("ascii"))
@@ -425,6 +465,7 @@ def main(argv):
     commands = parser.add_subparsers(dest="command", required=True)
     key = commands.add_parser("key", help="make the publisher signing key once")
     key.add_argument("folder")
+    key.add_argument("--encrypted", action="store_true", help="encrypt the private key at rest")
     rel = commands.add_parser("release", help="sign an APK and write a release folder")
     rel.add_argument("folder")
     rel.add_argument("apk")
@@ -435,12 +476,13 @@ def main(argv):
     ver = commands.add_parser("verify", help="verify a published release folder")
     ver.add_argument("site")
     ver.add_argument("--version")
+    ver.add_argument("--pinned", help="pinned publisher fingerprint file (default phone/publisher.sha256)")
     fp = commands.add_parser("fingerprint", help="print a certificate's SHA-256 fingerprint")
     fp.add_argument("certificate")
     args = parser.parse_args(argv)
     try:
         if args.command == "key":
-            cmd_key(args.folder)
+            cmd_key(args.folder, encrypted=args.encrypted)
             return 0
         if args.command == "fingerprint":
             print(cert_fingerprint(args.certificate))
@@ -450,7 +492,7 @@ def main(argv):
             print(f"Published {meta['apk']} ({meta['bytes']} bytes) for version {meta['version']} "
                   f"({meta['version_code']}), signer {meta['signer_sha256']}.")
             return 0
-        meta = verify(args.site, args.version)
+        meta = verify(args.site, args.version, args.pinned)
         print(f"Verified {meta['apk']} ({meta['bytes']} bytes) for version {meta['version']} "
               f"({meta['version_code']}), signer {meta['signer_sha256']}.")
         return 0

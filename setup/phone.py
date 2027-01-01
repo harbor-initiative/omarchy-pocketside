@@ -268,15 +268,16 @@ def _serial_of(name, txt):
 
 
 def apk_cert_sha(path):
-    """The SHA-256 of the signing certificate of an APK (its v2 signature), or None when it has none this tool reads."""
+    """The SHA-256 of the signing certificate of an APK (its v2 signature), or None when it has none this tool reads.
+    Only an APK signing block holding the v2 pair alone is read; v3 or unknown pairs are refused."""
     import sign
     try:
         data = Path(path).read_bytes()
         _, cd_off, _ = sign.end_record(data)
-        block = sign.signing_pairs(data, cd_off).get(sign.V2_BLOCK_ID)
-        if block is None:
+        pairs = sign.signing_pairs(data, cd_off)
+        if set(pairs) != {sign.V2_BLOCK_ID}:
             return None
-        return hashlib.sha256(sign.first_cert(block)).hexdigest()
+        return hashlib.sha256(sign.first_cert(pairs[sign.V2_BLOCK_ID])).hexdigest()
     except Exception:
         return None
 
@@ -289,10 +290,13 @@ def own_cert_sha():
 
 def load_download(root=None):
     """phone/download.json, checked: metadata for the publisher-signed download, or None when the file is absent.
-    A placeholder (signed false with null values) is valid metadata with no publisher fingerprint yet."""
+    A placeholder (signed false with null values) is valid metadata with no publisher fingerprint yet.
+    The version must be this copy's phone/VERSION, the URLs must name the public host, and a signed download's
+    signer_sha256 must equal the pinned fingerprint in phone/publisher.sha256."""
     import publisher
     import sign
-    path = Path(root) / "phone" / "download.json" if root is not None else DOWNLOAD_JSON
+    base = Path(root) if root is not None else DOWNLOAD_JSON.parent.parent
+    path = base / "phone" / "download.json"
     try:
         text = path.read_text()
     except FileNotFoundError:
@@ -302,7 +306,14 @@ def load_download(root=None):
     try:
         data = json.loads(text)
         publisher.validate_meta(data)
-    except (ValueError, sign.Refusal):
+        expected_version = (base / "phone" / "VERSION").read_text(encoding="ascii").strip()
+        if not expected_version or data["version"] != expected_version:
+            raise ValueError(DOWNLOAD_BAD)
+        if data["signed"]:
+            pinned = publisher.pinned_fingerprint(base / "phone" / publisher.PINNED_NAME)
+            if data["signer_sha256"] != pinned:
+                raise ValueError(DOWNLOAD_BAD)
+    except (ValueError, OSError, UnicodeDecodeError, sign.Refusal):
         raise Refused(DOWNLOAD_BAD) from None
     return data
 

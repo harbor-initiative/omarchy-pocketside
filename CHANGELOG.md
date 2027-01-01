@@ -1,10 +1,15 @@
 # Changelog
 
-## 0.2.0 — unreleased (experimental onboarding)
+## 0.2.0 — published GitHub release (experimental onboarding)
 
-**Not released. The latest published release remains 0.1.1; 0.2.0 is published only after the real-phone proof,
-privacy/security review and clean gates.** The version, APK size/SHA-256 and publisher certificate fingerprint
-stay placeholders (`phone/download.json` has `"signed": false` and null values) until the release is signed.
+2027-01-01
+
+**The repository release `v0.2.0` (and its phone archive) is published; 0.1.1 is the previous release.** 0.2.0
+remains experimental and has not completed the real-phone proof: the wizard, browser install, publisher-signed
+APK, 0.1.x-to-0.2.0 migration and hosted page are untested on a real phone, and camera QR scanning is not
+implemented. The signed 0.2.0 APK and metadata are hosted at `https://pocketside.porb.dev/`; `phone/download.json`
+and the site's `latest.json` carry the real signed 0.2.0 values (147,766 bytes, APK SHA-256 and publisher
+certificate fingerprint), pinned in `phone/publisher.sha256`.
 
 - **Graphical onboarding wizard.** The plugin adds a Qt Quick overlay (`bar/Onboard.qml`/`OnboardCard.qml`) and
   a standalone fallback window (`desktop/OnboardWindow.qml`), opened from the bar **Set up** / **Finish setup**
@@ -12,33 +17,42 @@ stay placeholders (`phone/download.json` has `"signed": false` and null values) 
   programs, pairing, keys/helper, phone app, permissions, connect, optional features, check) with structured
   questions, refusal sentences shown verbatim with retry/fallback/terminal remedies, Escape/cancel cleanup, and
   a locked-computer guard (refuses to open or closes on lock). It writes nothing into the plugin folder, never
-  runs sudo/package installs or a terminal, keeps pairing URI/QR/token/code in memory only while their screen is
-  active, and discards backend stderr. Terminal setup stays fully supported and one action away (**Use terminal
+  runs sudo/package installs or a terminal, keeps the on-screen pairing URI/QR/token in memory only while their
+  screen is active (the **Copy link** action writes the URI to the sensitive clipboard via `wl-copy --sensitive`
+  and does not clear it automatically; clipboard managers may retain it), and discards backend stderr. Terminal
+  setup stays fully supported and one action away (**Use terminal
   setup** / **Open terminal setup** / `pocketside setup`); if no wizard surface can open, `pocketside onboard`
   prints the terminal setup command.
 - **Built-in QR encoder.** `setup/qr.py` encodes QR codes in-process for terminal setup and the wizard; the
-  optional `qrencode` program is no longer needed. The wizard renders the LAN pairing URI as a QR with the
-  paste-able link and copy action, and supports ADB pairing/install QR payloads with matrix validation, quiet
-  zone and no RTL mirroring.
-- **ADB pairing QR (backend work package).** The wizard can generate a `WIFI:T:ADB;S:studio-<random>;P:<random>;;`
-  pairing QR for the phone's Wireless debugging screen, find the announced `_adb-tls-pairing._tcp` service over
-  mDNS, and pass the password to `adb pair` on standard input only (never argv/logs). The six-digit SPAKE2 flow
-  remains the fallback; paired/cancelled/expired QR cleanup and no-token-in-logs checks are covered by sealed
-  tests; real-phone acceptance is pending the proof.
-- **Android install gates and browser path.** The 0.2.0 phone app is installed by the browser from
-  `https://pocketside.porb.dev/` by default (adb push remains available when already paired). Docs and the page
-  explain the unavoidable Android gates: per-browser **Install unknown apps**, Google Play Protect warnings/scans
-  (and Google data-sharing caveat), Samsung **Auto Blocker**, Android 13+ **Allow restricted settings** before
-  notification access, and Google's Android Developer Verification timelines/advanced flow. Pocketside cannot
-  bypass or pre-accept these gates, and a browser-installed app alone does not remove the adb/Wireless debugging
-  requirement for the helper and full setup.
+  optional `qrencode` program is no longer needed or used. The backend emits only the LAN pairing QR; the wizard
+  renders it with the paste-able link and **Copy link** (which puts the URI on the sensitive clipboard via
+  `wl-copy --sensitive` and does not clear it automatically; clipboard managers may retain it). The renderer
+  validates the matrix (square, bits only, quiet zone and no RTL mirroring).
+- **ADB pairing uses the six-digit code.** Both wizard and terminal setup pair ADB with the six-digit code from
+  the phone's *Pair device with pairing code* page, passed to `adb pair` on standard input only. The
+  computer-generated `WIFI:T:ADB;...` pairing QR, an install QR and their wizard ADB QR flows are documented
+  later improvements, not implemented in 0.2.0; the six-digit SPAKE2 flow is the only ADB pairing path.
+- **Android install gates and browser path.** The signed 0.2.0 APK is hosted at
+  `https://pocketside.porb.dev/` for manual browser install; setup's app step still pushes an app signed on this
+  computer over adb, and the wizard shows no install QR. Docs and the page explain the unavoidable Android gates:
+  per-browser **Install unknown apps**, Google Play Protect warnings/scans (and Google data-sharing caveat),
+  Samsung **Auto Blocker**, Android 13+ **Allow restricted settings** before notification access, and Google's
+  Android Developer Verification timelines/advanced flow. Pocketside cannot bypass or pre-accept these gates,
+  and a browser-installed app alone does not remove the adb/Wireless debugging requirement for the helper and
+  full setup.
 - **Publisher signing and migration.** New public tool `setup/publisher.py` (`key`, `release`, `verify`,
   `fingerprint`) signs the downloadable APK with an offline publisher EC P-256 key using APK Signature Scheme v2
-  and emits `releases/<version>/` (`pocketside-<version>.apk`, `publisher-cert.pem`,
-  `publisher-cert.sha256`, `SHA256SUMS`, `SHA256SUMS.sig`) plus signed `latest.json`. `phone/download.json` is the
-  schema-1 placeholder (same fields as `latest.json`: schema, signed, version, version_code, apk, url, bytes,
-  sha256, signer_sha256, page_url, latest_url, certificate_url, certificate_sha256_url, checksums_url,
-  checksums_signature_url); versionCode for 0.2.0 is 200 by `phone/build.sh` (major*10000 + minor*100 + patch).
+  (verification accepts only a single v2 signer block and refuses v3 or extra signer pairs) and emits
+  `releases/<version>/` (`pocketside-<version>.apk`, `publisher-cert.pem`, `publisher-cert.sha256`,
+  `SHA256SUMS`, `SHA256SUMS.sig`) plus signed `latest.json` and detached `latest.json.sig`. `phone/download.json`
+  carries the signed schema-1 metadata (same fields as `latest.json`: schema, signed, version, version_code, apk,
+  url, bytes, sha256, signer_sha256, page_url, latest_url, certificate_url, certificate_sha256_url,
+  checksums_url, checksums_signature_url); versionCode for 0.2.0 is 200 by `phone/build.sh`
+  (major*10000 + minor*100 + patch). `phone/publisher.sha256` pins the publisher certificate SHA-256;
+  `setup/publisher.py verify` and the phone's download metadata check against it. `publisher.py key FOLDER
+  --encrypted` and `sign.py key FOLDER --encrypted` store the private key encrypted at rest, with the passphrase
+  read from the file named by `POCKETSIDE_KEY_PASSPHRASE_FILE` (never argv, an environment value, logs or
+  errors).
   Setup classifies the installed app's certificate as local/publisher/other and states that a 0.1.x
   per-computer-signed app cannot update in place to the publisher-signed 0.2.0 APK: uninstall the old app (app
   data and old pairing erased), install 0.2.0 and re-pair; the package ID is unchanged. A local adb-pushed app
@@ -54,12 +68,15 @@ stay placeholders (`phone/download.json` has `"signed": false` and null values) 
   order (versioned directory, `latest.json`, `index.html`), backup/rollback and current+one-previous retention;
   and a Caddy site block snippet (static root `/var/www/pocketside`, security/cache/MIME headers, no `log`
   directive). The site block has no access log configured or analytics; server/TLS/system operational logs
-  outside the block remain possible and are documented. Nothing is deployed or applied by this tree.
+  outside the block remain possible and are documented. The signed 0.2.0 page and release files are hosted at
+  `https://pocketside.porb.dev/` (including `latest.json.sig`), and the repository release `v0.2.0` is
+  published; this tree does not deploy anything.
 - **Docs and tests.** `README.md`, `docs/setup.md`, `docs/privacy.md`, `docs/security.md`, `docs/limits.md`,
   `docs/uninstall.md`, `SECURITY.md` and this changelog cover the wizard, terminal fallback, publisher
   signing/migration, no-log hosting wording, Android/OEM gates and 0.2.0 untested status. Sealed tests cover the
   QR encoder, wizard protocol/command/overlay, and updated bar routing/locks; `setup/publisher.py` and
-  `phone/download.json` land with the signing work package. 0.2.0 remains unreleased/experimental until release.
+  `phone/download.json` land with the signing work package. 0.2.0 remains experimental, with several flows
+  untested on a real phone.
 
 ## 0.1.1 — experimental LAN update
 
