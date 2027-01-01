@@ -187,8 +187,15 @@ def cases():
         ("keys-page", "keys-page", {}, [step("key", "Escape"), is_("page", "main"), is_("panelOpen", "true")]),
         ("tile", "one-option", {}, [press("Ring", sends("option", "ring", "on"))]),
         ("tiles", "eight-tiles", {}, [press("Internet", sends("option", "internet", "on"))]),
-        ("first-run", "first-run", {}, [press(SAY["setup.button"], terminal("setup"))]),
-        ("finish", "finish-setup", {}, [press(SAY["finish.button"], terminal("setup"))]),
+        # the wizard opens without a terminal; the terminal setup stays its own button
+        ("first-run", "first-run", {}, [
+            press(SAY["setup.button"]),
+            press(SAY["setup.terminal"], terminal("setup")),
+        ]),
+        ("finish", "finish-setup", {}, [
+            press(SAY["finish.button"]),
+            press(SAY["setup.terminal"], terminal("setup")),
+        ]),
         ("stopped", "not-running", {}, [
             press(SAY["stopped.start"], sends("start")),
             press(SAY["menu.log"], terminal("log")),
@@ -207,7 +214,7 @@ def cases():
             see(SAY["error.generic"]),
             step("nowhere", "Traceback"), step("nowhere", "/srv/trace"),
         ]),
-        ("odd-folder", "first-run", {}, [press(SAY["setup.button"], terminal("setup", ODD_TOP))]),
+        ("odd-folder", "first-run", {}, [press(SAY["setup.terminal"], terminal("setup", ODD_TOP))]),
         ("photos", "photos", {}, [
             step("close"),
             step("panel", lines=[sends("photos", "refresh")]),
@@ -235,7 +242,10 @@ def cases():
         ]),
         ("menu-paused", "menu-paused", {}, [press(SAY["pause.resume"], sends("alerts", "resume"))]),
         ("menu-stopped", "menu-stopped", {}, [press(SAY["menu.start"], sends("start"))]),
-        ("menu-setup", "menu-setup", {}, [press(SAY["menu.setup"], terminal("setup"))]),
+        ("menu-setup", "menu-setup", {}, [
+            press(SAY["menu.setup"]),
+            step("menu"), press(SAY["menu.terminalSetup"], terminal("setup")),
+        ]),
         ("menu-option", "menu-option", {}, [press("Example", sends("template", "hello"))]),
         # what a drag hands over is the file itself, never its small picture
         ("drag", "photos-here", {}, [step("carries", 0, "file://@WORK@/From phone/Picture 1.jpg\r\n")]),

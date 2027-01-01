@@ -200,7 +200,7 @@ BarWidget {
     runner.run(args, input === undefined ? "" : input, callback, false)
   }
 
-  // Setup and update ask questions and print what they do, and the log is read: all three run in a terminal.
+  // Update and the log ask questions on a terminal; setup also keeps that one action away.
   function openTerminal(subcommand) {
     if (hideText) return
     const quoted = "'" + servicePath.replace(/'/g, "'\\''") + "'"
@@ -208,10 +208,19 @@ BarWidget {
       "python3 -B -I " + quoted + " " + subcommand])     // -B: nothing is ever written into the plugin's folder
   }
 
-  // What a need's button or a menu row asks: a terminal, or a command for start and reconnect.
+  // Setup opens the graphical onboarding wizard through the service itself, so it works before the pocketside
+  // command is installed. Its launcher falls back to the standalone window, then to the terminal sentence.
+  function openOnboard() {
+    if (hideText) return
+    Quickshell.execDetached([root.servicePath, "onboard"])
+  }
+
+  // What a need's button or a menu row asks: the wizard, a terminal, or a command for start and reconnect.
   function doNeed(action) {
     if (hideText) return
-    if (action === "setup" || action === "update" || action === "log") openTerminal(action)
+    if (action === "setup") openOnboard()
+    else if (action === "setup-terminal") openTerminal("setup")
+    else if (action === "update" || action === "log") openTerminal(action)
     else if (action === "start" || action === "reconnect") request([action])
   }
 

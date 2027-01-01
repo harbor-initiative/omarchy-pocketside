@@ -71,17 +71,23 @@ PanelKeyCatcher {
     return [phone, alerts].filter(function(g) { return g.length > 0 })
   }
 
+  // The wizard row, and the terminal setup beside it: either is one click away while setup is open.
+  function setupRows(end) {
+    end.push(row("\u{F0493}", strings.t(status === "finish" ? "menu.finish" : "menu.setup"), "need:setup",
+                 { off: root.locked }))
+    end.push(row("\u{F021A}", strings.t("menu.terminalSetup"), "need:setup-terminal", { off: root.locked }))
+  }
+
   // Under the options' rows: the pages and the service.
   function buildEnd() {
     var end = []
     if (running) {
       end.push(row("\u{F030C}", strings.t("menu.keys"), "keys", { off: root.locked }))
       end.push(row("\u{F0498}", strings.t("menu.choices"), "choices", { off: root.locked }))
-      if (needShown !== null && needShown.action === "setup")
-        end.push(row("\u{F0493}", strings.t("menu.setup"), "need:setup", { off: root.locked }))
+      if (needShown !== null && needShown.action === "setup") setupRows(end)
     }
-    if (status === "setup") end.push(row("\u{F0493}", strings.t("menu.setup"), "need:setup", { off: root.locked }))
-    if (status === "finish") end.push(row("\u{F0493}", strings.t("menu.finish"), "need:setup", { off: root.locked }))
+    if (status === "setup") setupRows(end)
+    if (status === "finish") setupRows(end)
     if (status === "stopped" || status === "stale")
       end.push(row("\u{F040A}", strings.t("menu.start"), ["start"], { off: root.locked }))
     if (running) end.push(row("\u{F0450}", strings.t("menu.reconnect"), ["reconnect"], { off: root.locked }))

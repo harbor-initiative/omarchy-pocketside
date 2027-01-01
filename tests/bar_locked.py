@@ -132,9 +132,11 @@ def cases():
         (("menu",), []),
         (("press", SAY["menu.reconnect"]), [sends("reconnect")]),
     ])
-    setup_menu_steps, setup_menu_want = menu_gated([SAY["menu.setup"]], [
+    setup_menu_steps, setup_menu_want = menu_gated([SAY["menu.setup"], SAY["menu.terminalSetup"]], [
         (("unlock",), []),
-        (("press", SAY["menu.setup"]), [terminal("setup")]),
+        (("press", SAY["menu.setup"]), []),
+        (("menu",), []),
+        (("press", SAY["menu.terminalSetup"]), [terminal("setup")]),
     ])
     start_menu_steps, start_menu_want = menu_gated([SAY["menu.start"], SAY["menu.log"]], [
         (("unlock",), []),
@@ -231,10 +233,12 @@ def cases():
          [("none", SAY["stopped.start"]), ("hit", SAY["stopped.start"]), ("none", SAY["menu.log"]),
           ("hit", SAY["menu.log"]), ("unlock",), ("press", SAY["menu.log"]), ("press", SAY["stopped.start"])],
          [[], [], [], [], [], [terminal("log")], [sends("start")]]),
-        # the setup page's own button does nothing while locked and opens setup again unlocked
+        # the setup page's wizard button opens the wizard; the terminal setup button stays one click away
         ("setup-locked", "first-run", {"part": "panel", "locked": True}, {},
-         [("none", SAY["setup.button"]), ("hit", SAY["setup.button"]), ("unlock",), ("press", SAY["setup.button"])],
-         [[], [], [], [terminal("setup")]]),
+         [("none", SAY["setup.button"]), ("hit", SAY["setup.button"]), ("none", SAY["setup.terminal"]),
+          ("hit", SAY["setup.terminal"]), ("unlock",), ("press", SAY["setup.button"]),
+          ("press", SAY["setup.terminal"])],
+         [[], [], [], [], [], [], [terminal("setup")]]),
         # an open phone window can still be closed from the locked panel
         ("phone-close-locked", "phone-open", {"part": "panel", "locked": True}, {},
          [("press", SAY["screen.close"])], [[sends("screen", "close")]]),

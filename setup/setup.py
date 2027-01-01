@@ -159,8 +159,9 @@ READY = (
 class Ctx:
     """What one run of setup holds: the record, the phone once it is connected, and how it talks to the person."""
 
-    def __init__(self, auto, out, build):
+    def __init__(self, auto, out, build, frontend=None):
         self.auto, self.out, self.build = auto, out, build
+        self.frontend = frontend
         self.label = ""
         self.rec = None
         self.phone = None
@@ -176,11 +177,23 @@ class Ctx:
 
     def ask(self, question):
         """The typed answer, or None when no one can type one (the service's own repair, or no input)."""
+        if self.frontend is not None:
+            return self.frontend.ask(question)
         if self.auto:
             return None
         print(question, flush=True)
         text = sys.stdin.readline()
         return text.strip("\r\n") if text else None
+
+    def emit(self, event, **fields):
+        """A structured event for a frontend; nothing in a terminal."""
+        if self.frontend is not None:
+            self.frontend.emit(event, **fields)
+
+    def qr(self, kind, payload, expires=0):
+        """A QR event with the module matrix; the payload stays in memory, never argv or a file."""
+        rows = qr.encode(payload, "M")
+        self.emit("qr", kind=kind, text=payload, rows=rows, size=len(rows), expires=expires)
 
 
 def wait_for(check, limit, pause=0.5):
@@ -243,7 +256,7 @@ def _saved_link():
 
 def choose_link(c):
     """Ask for the transport once on a terminal; Enter keeps Tailscale. Never asks under --auto or without a terminal."""
-    if c.auto or _saved_link() is not None or not sys.stdin.isatty():
+    if c.auto or _saved_link() is not None or (c.frontend is None and not sys.stdin.isatty()):
         return link_mode()
     answer = (c.ask(LINK_ASK) or "").strip().lower()
     choice = "lan" if answer in ("lan", "2", "local") else "tailscale"
@@ -811,37 +824,40 @@ def exchange_lan(c, p):
         if (c.ask(TAKE_OVER) or "").strip().lower() not in ("y", "yes"):
             raise Refused(APP_OTHER_COMPUTER, "other_computer")
         replace = True
-    token = secrets.token_hex(16)
-    exp = int(time.time()) + PAIR_TTL
-    record = {"hash": hashlib.sha256(token.encode()).hexdigest(), "exp": exp, "replace": replace}
-    mark = time.time_ns()
-    common.write_file(common.LINK / "pair.json", json.dumps(record) + "\n")
-    der = ssl.PEM_cert_to_DER_cert((common.LINK / "computer.crt").read_text().strip())
-    fp = hashlib.sha256(der).hexdigest()
-    port = settings.load()["port"]
-    ep = f"{host}:{port}"
-    uri = f"pocketside://pair?v=1&id={host_id}&fp={fp}&ep={ep}&token={token}&exp={exp}"
-    common.log("pairing_issued")
-    c.line(LAN_PAIR_FRAME)
-    c.line(uri)
-    qr = _terminal_qr(uri)
-    if qr:
-        c.line(qr)
-    app_file = common.LINK / "app.crt"
-    if not wait_for(lambda: not (common.LINK / "pair.json").exists() and app_file.exists(), PAIR_WAIT):
-        _clear_pair_files()
-        common.log("pairing_expired")
-        raise Refused(LAN_PAIR_TIMEOUT, "pair_timeout")
     try:
-        data = app_file.read_bytes()
-        pem = data.decode("ascii").strip()
-        pinned_der = ssl.PEM_cert_to_DER_cert(pem)
-        ssl.create_default_context().load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(pinned_der))
-    except (OSError, ValueError, ssl.SSLError):
+        token = secrets.token_hex(16)
+        exp = int(time.time()) + PAIR_TTL
+        record = {"hash": hashlib.sha256(token.encode()).hexdigest(), "exp": exp, "replace": replace}
+        mark = time.time_ns()
+        common.write_file(common.LINK / "pair.json", json.dumps(record) + "\n")
+        der = ssl.PEM_cert_to_DER_cert((common.LINK / "computer.crt").read_text().strip())
+        fp = hashlib.sha256(der).hexdigest()
+        port = settings.load()["port"]
+        ep = f"{host}:{port}"
+        uri = f"pocketside://pair?v=1&id={host_id}&fp={fp}&ep={ep}&token={token}&exp={exp}"
+        common.log("pairing_issued")
+        if c.frontend is not None:
+            c.qr("pair", uri, expires=exp)
+        else:
+            c.line(LAN_PAIR_FRAME)
+            c.line(uri)
+            picture = _terminal_qr(uri)
+            if picture:
+                c.line(picture)
+        app_file = common.LINK / "app.crt"
+        if not wait_for(lambda: not (common.LINK / "pair.json").exists() and app_file.exists(), PAIR_WAIT):
+            common.log("pairing_expired")
+            raise Refused(LAN_PAIR_TIMEOUT, "pair_timeout")
+        try:
+            data = app_file.read_bytes()
+            pem = data.decode("ascii").strip()
+            pinned_der = ssl.PEM_cert_to_DER_cert(pem)
+            ssl.create_default_context().load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(pinned_der))
+        except (OSError, ValueError, ssl.SSLError):
+            raise Refused(APP_NO_ANSWER, "app_answer") from None
+        c.rec.place_file(app_file, data, mode=0o600)
+    finally:
         _clear_pair_files()
-        raise Refused(APP_NO_ANSWER, "app_answer") from None
-    c.rec.place_file(app_file, data, mode=0o600)
-    _clear_pair_files()
     if replace:
         _refresh_bridge(c, p)
     if not wait_for(lambda: _fresh_app(mark), PAIR_CONNECT_WAIT):
@@ -1259,7 +1275,7 @@ def _lock(auto):
         yield
 
 
-def run(step=None, build=False, auto=False, say=print):
+def run(step=None, build=False, auto=False, say=print, frontend=None):
     """Run all steps, or one. `auto` is the service's repair: the helper and the connection only, or one of the steps
     AUTO_ONLY_STEPS. Returns "" when all went well, "interrupted" when Ctrl+C stopped it, else the code of the step that
     stopped (one sentence is said before it)."""
@@ -1286,14 +1302,14 @@ def run(step=None, build=False, auto=False, say=print):
         with contextlib.suppress(OSError, ValueError):
             old[s] = signal.getsignal(s)
             signal.signal(s, stop)
-    c = Ctx(auto, say, build)
+    c = Ctx(auto, say, build, frontend)
     c.only = step
     try:
         with _lock(auto):
             c.rec = placed.Record()
             if not auto and c.rec.plugin() != placed.display(PLUGIN):
                 c.rec.set_plugin(PLUGIN)
-            if not auto and sys.stdin.isatty() and not c.rec.items() and not c.rec.done():
+            if not auto and frontend is None and sys.stdin.isatty() and not c.rec.items() and not c.rec.done():
                 say(OPENING)
                 print(OPEN_ASK, flush=True)
                 sys.stdin.readline()
@@ -1302,10 +1318,16 @@ def run(step=None, build=False, auto=False, say=print):
                 try:
                     fn(c)
                 except Refused as e:
-                    c.say(e.text)
+                    if frontend is None:
+                        c.say(e.text)
+                    else:
+                        frontend.refused(e.code or "failed", e.text)
                     return e.code or "failed"
                 except (OSError, ValueError):     # whatever the disk or a damaged certificate did: one sentence
-                    c.say(STEP_BROKE)
+                    if frontend is None:
+                        c.say(STEP_BROKE)
+                    else:
+                        frontend.refused("failed", STEP_BROKE)
                     return "failed"
                 finally:
                     close_phone(c)
@@ -1314,17 +1336,28 @@ def run(step=None, build=False, auto=False, say=print):
                     c.rec.set_done(True)
                 say(finish_text(c))
     except placed.Busy as e:
-        if not auto:                    # the service's own repair leaves quietly and is tried again later
+        if frontend is not None:
+            frontend.refused("busy", e.text)
+        elif not auto:                  # the service's own repair leaves quietly and is tried again later
             say(e.text)
         return "busy"
     except Refused as e:
-        say(e.text)
+        if frontend is not None:
+            frontend.refused(e.code or "failed", e.text)
+        else:
+            say(e.text)
         return e.code or "failed"
     except (OSError, ValueError):
-        say(STEP_BROKE)
+        if frontend is not None:
+            frontend.refused("failed", STEP_BROKE)
+        else:
+            say(STEP_BROKE)
         return "failed"
     except (KeyboardInterrupt, _Stopped):
-        say(INTERRUPTED)
+        if frontend is not None:
+            frontend.interrupted()
+        else:
+            say(INTERRUPTED)
         return "interrupted"
     finally:
         for s in handled:

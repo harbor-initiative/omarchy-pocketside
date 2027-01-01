@@ -7,6 +7,7 @@ import json
 import os
 import queue
 import re
+import signal
 import ssl
 import subprocess
 import sys
@@ -265,6 +266,29 @@ m = URI_RE.search(out)
 token3 = urllib.parse.parse_qs(urllib.parse.urlparse(m.group(0)).query).get("token", [""])[0] if m else ""
 S.check("timeout logs the fixed expiry form without the token",
         "pairing token expired" in log_text and token3 not in log_text, log_text[-300:])
+
+# 4. Cancellation: SIGTERM during the wait stops setup, clears pair.json and says what is done stays.
+qr_trap = prepare(box)
+proc, lines = spawn(box, "123456\n\n\n", pair_wait=60)
+got, closed = collect(lines, wait_qr())
+out = "".join(got)
+m = URI_RE.search(out)
+token4 = urllib.parse.parse_qs(urllib.parse.urlparse(m.group(0)).query).get("token", [""])[0] if m else ""
+proc.send_signal(signal.SIGTERM)
+rest, closed = collect(lines, timeout=30)
+out += "".join(rest)
+rest_text = "".join(rest)
+rc = proc.wait(timeout=30)
+events = box.home / ".local" / "state" / "pocketside" / "events.log"
+log_text = events.read_text() if events.exists() else ""
+S.check("SIGTERM during the LAN wait stops setup with the interrupted sentence and code 130",
+        rc == 130 and "Setup stopped. What is done stays" in out and "code=interrupted" in out, (rc, out[-400:]))
+S.check("cancellation removes pair.json and leaves no app.crt",
+        not (box.home / ".config/pocketside/link/pair.json").exists()
+        and not (box.home / ".config/pocketside/link/app.crt").exists())
+S.check("cancellation puts no token or URI in the interrupted tail or the event log",
+        token4 not in rest_text and "pocketside://" not in rest_text
+        and token4 not in log_text and "pocketside://" not in log_text, (token4, rest_text[-300:], log_text[-300:]))
 
 box.cleanup()
 S.finish()

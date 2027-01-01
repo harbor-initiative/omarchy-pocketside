@@ -6,7 +6,8 @@ import qs.Commons as Commons
 import qs.Ui
 
 // The page before there is a running service: "Set up", "Finish setup" or "Starting", with the panel's own head.
-// Setting up and finishing open a terminal with setup. Each line says one thing, in plain words.
+// Setting up and finishing open the graphical wizard; a second button keeps the terminal setup one click away.
+// Each line says one thing, in plain words.
 Column {
   id: setup
 
@@ -50,11 +51,22 @@ Column {
     }
   }
 
-  Act {
+  Flow {
     visible: setup.toDo
-    kind: "filled"
-    enabled: !setup.panel.locked
-    text: setup.panel.strings.t(setup.status === "setup" ? "setup.button" : "finish.button")
-    onClicked: if (!setup.panel.locked) setup.panel.need("setup")
+    width: parent.width
+    spacing: Style.spacing.controlGap
+
+    Act {
+      kind: "filled"
+      enabled: !setup.panel.locked
+      text: setup.panel.strings.t(setup.status === "setup" ? "setup.button" : "finish.button")
+      onClicked: if (!setup.panel.locked) setup.panel.need("setup")
+    }
+    Act {
+      kind: "soft"
+      enabled: !setup.panel.locked
+      text: setup.panel.strings.t("setup.terminal")
+      onClicked: if (!setup.panel.locked) setup.panel.need("setup-terminal")
+    }
   }
 }

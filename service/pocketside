@@ -7,6 +7,7 @@
   say                                  (one sentence on standard input, shown as a pop-up; the bar uses this)
   serve                                (the unit's own command: runs the service here)
   setup [STEP] [--build]               update                uninstall [--yes]      system [NAME] [--undo]
+  onboard [session | standalone]       (the graphical setup wizard; `session` is its JSON line protocol)
   model get | put [DIR] | remove       (the model for "What needs me?", from this computer's copy; a terminal)
   add open | add closed | add undo | add          (the order: JSON on standard input)
   search open | search close | search             (the word: one line on standard input)
@@ -120,6 +121,8 @@ def shape(a):
             return True
         case ["setup", step] | ["setup", step, "--build"]:
             return re.fullmatch("[a-z]{1,20}", step) is not None
+        case ["onboard"] | ["onboard", ("session" | "standalone")]:
+            return True
         case ["update"]:
             return True
         case ["uninstall"] | ["uninstall", "--yes"]:
@@ -558,6 +561,8 @@ def main(a):
             return start()
         case ["setup", *_]:
             return setup(a, flags)
+        case ["onboard", *rest]:
+            return handoff_main("onboard", rest)
         case ["update"]:
             return handoff("update")
         case ["uninstall", *rest]:
