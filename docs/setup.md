@@ -239,8 +239,8 @@ One phone belongs to one computer. A second phone would take the pairing away, s
 
 In LAN mode setup prints `LAN is chosen, so Tailscale is not needed.` and does not check Tailscale on the phone.
 
-In the default Tailscale transport, setup checks that Tailscale is installed and on on the phone. It never turns
-it on from here:
+In the default Tailscale transport, setup checks that Tailscale is installed on the phone and turned on. It never
+turns it on from here:
 
 - Not installed: "Tailscale isn't on your phone. Install it from the Play Store, sign in with the same account as
   on this computer, then press Enter:"

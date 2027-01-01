@@ -47,14 +47,15 @@ Before proposing a pull request, read every changed line and check that no priva
 - The computer side uses only the **Python standard library** (`python3 -I`). Do not add a pip package. The
   installed programs Pocketside needs (scrcpy, adb, openssl, avahi, wl-clipboard, tailscale) are listed in the
   README and used as installed programs; options list their own optional packages in [docs/options.md](docs/options.md).
-  `tailscale` is the default link transport and is still checked by setup in LAN mode, though LAN mode itself needs
-  no Tailscale account/phone app; the optional `qrencode` program only draws the LAN pairing QR in the terminal
-  when installed and UFW is only needed for the optional `sudo pocketside system link` firewall rule.
+  `tailscale` is the default link transport; setup skips the `tailscale` package check in LAN mode, though the
+  `internet` option still needs it. The built-in QR encoder draws the LAN pairing QR in the terminal and wizard
+  (`qrencode` is not used). UFW is only needed for the optional `sudo pocketside system link` firewall rule.
 - The phone side compiles against the pinned JDK, Android build-tools and platform in `phone/versions` (Google's
   official SDK plus our small stand-ins for unpublished classes). Do not add a dependency that is not pinned
   there.
 - The bar uses Omarchy's and Quickshell's QML API. Do not copy Omarchy source; use the documented parts in
-  `bar/OPTIONS.md`. No font, icon art or binary is added to the repository except `preview.png`.
+  `bar/OPTIONS.md`. No font, third-party icon art or binary is added to the repository; `preview.png` is rendered
+  with made-up data and metadata stripped, and `desktop/pocketside.svg` is the project's own drawn icon.
 - No symlinks; no writes into the plugin folder at run time (a write there reloads the bar).
 - Never put a real LAN address, hostname, pairing token, QR link, certificate fingerprint or `pair.json` content in
   a test fixture, log, screenshot or commit; use made-up documentation addresses and tokens.
@@ -73,9 +74,10 @@ tests/run --strict                  # full sealed suite where the local environm
 ```
 
 The full suite needs a JDK and Android SDK for build/bridge tests, and some tests are `session_*.py` that need a
-session bus, user systemd or a Wayland clipboard. Tests that need a real phone are named `phone_*.py`, require
-`--go`, and say what they will do before doing it. `.github/workflows/test.yml` runs only the quick sealed tests
-on push and pull request, with `permissions: contents: read` and no secrets.
+session bus, user systemd or a Wayland clipboard. The manual real-phone bridge test is
+`tests/phone/bridge_live.py SERIAL PORT --go`; it is never run by `tests/run`, says what it will do before doing
+it, and must only be run when explicitly asked. `.github/workflows/test.yml` runs only the quick sealed tests on
+push and pull request, with `permissions: contents: read` and no secrets.
 
 When changing user-visible behaviour, update the matching page in `docs/` (setup, privacy, security, limits,
 uninstall, protocol, options) and `CHANGELOG.md` if it is a release-visible change. Comments explain the code,

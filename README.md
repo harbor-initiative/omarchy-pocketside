@@ -1,7 +1,13 @@
 # Pocketside
 
 Shows your Android phone in the Omarchy bar: battery, alerts, screen, sound and shared files, on this computer.
-Publisher: **HARBOR Initiative**. Licence: **MITNC-1.1** (source-available, not OSI open source; see [Licence](#licence)).
+Publisher: **HARBOR Initiative**. Licence: **MIT + No Capture License (MITNC-1.1)**, source-available and not OSI
+open source; see [Licence](#licence).
+
+**Documentation:** [Setup guide](docs/setup.md) · [Options](docs/options.md) · [Privacy](docs/privacy.md) ·
+[Security](docs/security.md) · [Known limits](docs/limits.md) · [Uninstall](docs/uninstall.md) ·
+[Protocol](docs/protocol.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
+[Security policy](SECURITY.md) · [Third-party notices](THIRD-PARTY.md).
 
 > **Removing Pocketside?** From the plugin folder (`~/.config/omarchy/plugins/harbor-initiative.pocketside`) run
 > `pocketside uninstall` **before** `omarchy plugin remove harbor-initiative.pocketside`. Omarchy's
@@ -12,17 +18,19 @@ Publisher: **HARBOR Initiative**. Licence: **MITNC-1.1** (source-available, not 
 **Releases are experimental.** The latest published release, 0.2.0, has only ever been tested on one Android
 phone with Android 17 and one Omarchy computer. Other phones, Android 14 to 16 on a real phone, Omarchy 4.5 and
 non-English phones or computers are untested. The opt-in LAN transport and QR pairing are covered by the sealed
-tests; the product QR pairing and Android 17 local-network permission were validated on a real phone, but a full
-setup/bridge run and long background use have not run yet. Several 0.2.0 features, including real-phone browser
-install, 0.1.x-to-0.2.0 migration and camera QR scanning, remain unverified or limited. See
-[Known limits](docs/limits.md).
+tests; the product QR pairing and Android 17 local-network permission were validated on a real phone in 0.1.1,
+but a full setup/bridge run and long background use have not run yet. The 0.2.0 wizard, browser install,
+publisher-signed APK, 0.1.x-to-0.2.0 migration and hosted page have not completed the real-phone proof, and
+camera QR scanning is not implemented. See [Known limits](docs/limits.md).
 
-**0.2.0 onboarding is published as the GitHub release `v0.2.0`** and is experimental. It adds the graphical
-onboarding wizard, a publisher-signed phone APK hosted on the static page <https://pocketside.porb.dev/>, and
-migration from 0.1.x per-computer signing. The signed 0.2.0 APK and metadata are hosted on that page, and the
-repository release `v0.2.0` (and the phone archive named in `phone/release.json`) is published. 0.2.0 has not
-completed the real-phone proof: the wizard, browser install, publisher-signed APK, migration and hosted page
-remain unverified on a real phone. 0.1.1 is the previous release.
+**0.2.0 onboarding and release files.** 0.2.0 adds the graphical onboarding wizard, a publisher-signed phone APK
+on the static page <https://pocketside.porb.dev/>, and a one-time migration path from 0.1.x per-computer signing
+(uninstall the old app, install 0.2.0, re-pair). It is published as the GitHub release `v0.2.0`, with 0.1.1 as
+the previous release. `phone/release.json` names the phone archive for this release,
+`pocketside-phone-0.2.0.zip` (507,952 bytes, SHA-256 `39376233…0f5811`), hosted in that release.
+`phone/download.json` and the site's `latest.json` carry the signed schema-1 0.2.0 metadata (147,766 bytes, APK
+SHA-256 and publisher certificate fingerprint), with the publisher certificate fingerprint pinned in
+`phone/publisher.sha256`.
 
 **Everything in one release.** The first release contains the core and every option (lock card, app windows,
 camera, testing kit, Photos to PDF, small helpers, calls, internet, quick add, photo search, "What needs me?").
@@ -30,17 +38,27 @@ Only the core works after setup; every option is off until you switch it on.
 
 **Status of this tree.** The core, the opt-in LAN transport with QR pairing, all sixteen options (`lock`,
 `apps`, `camera`, `kit`, `paper`, `music`, `quiet`, `ring`, `dial`, `battery`, `folio`, `add`, `search`, `judge`,
-`calls`, `internet`), and the 0.2.0 onboarding backend and wizard overlay are implemented and covered
-by the sealed tests (a made-up phone and stand-ins); several options, a full LAN setup/bridge run and the new
-onboarding signing/hosting/browser flows are untested on a real device. See [Known limits](docs/limits.md).
-`phone/release.json` names the phone archive for the 0.2.0 release, `pocketside-phone-0.2.0.zip`
-(507,952 bytes, SHA-256 `39376233…0f5811`), hosted in this repository's release `v0.2.0`. The signed browser APK
-and metadata are hosted at <https://pocketside.porb.dev/>: `phone/download.json` and the site's `latest.json`
-carry the signed schema-1 0.2.0 metadata (147,766 bytes, APK SHA-256 and publisher certificate fingerprint), with
-the publisher certificate fingerprint pinned in `phone/publisher.sha256`.
+`calls`, `internet`), and the 0.2.0 onboarding backend and wizard overlay are implemented and covered by the
+sealed tests (a made-up phone and stand-ins); several options, a full LAN setup/bridge run and the new onboarding
+signing/hosting/browser flows are untested on a real device. See [Known limits](docs/limits.md).
 
 **Releases and updates.** `omarchy plugin update` clones and fast-forwards mutable upstream `HEAD`; it does not
 check a tag or signature. Read `git log` and the tags in the plugin folder before updating.
+
+## Contents
+
+- [Requirements](#requirements)
+- [Install](#install)
+- [First-run setup](#first-run-setup)
+- [What each switch does](#what-each-switch-does)
+- [Settings](#settings)
+- [Privacy and security](#privacy-and-security)
+- [Known limits](#known-limits)
+- [Troubleshooting](#troubleshooting)
+- [Update](#update)
+- [Uninstall](#uninstall)
+- [Licence](#licence)
+- [Development](#development)
 
 ## Requirements
 
@@ -171,7 +189,7 @@ phone silently.
 5. **The alerts app and LAN pair code.** One question asks for the phone app and all its rights together, with
    their reasons. Type `n` to leave it out: the phone's screen still works, but alerts and sharing from the phone do
    not. You can add it later with `pocketside setup app`. In 0.1.x the app is signed with a key made on this
-   computer; in the 0.2.0 the browser APK from <https://pocketside.porb.dev/> is publisher-signed
+   computer; in 0.2.0 the browser APK from <https://pocketside.porb.dev/> is publisher-signed
    while an adb-pushed app is still signed here, and setup detects a 0.1.x app and states that it cannot update in
    place (uninstall, install 0.2.0, re-pair; app data and old pairing are erased). In LAN mode, after the app is
    installed and its rights are given (including Android 17's local-network permission), setup prints a one-time
@@ -194,7 +212,8 @@ phone silently.
    service, the window rules file under `~/.local/state/omarchy/toggles/hypr/`, and the desktop entry and icon.
    It copies the helper and app to the phone, starts the helper, waits for the link, installs and grants the
    app's rights, enrolls the app over the LAN QR flow when LAN is chosen, and finishes with `pocketside check`.
-   In 0.2.0 the app install is browser-first with adb push still available; the phone app archive still comes from
+   Setup's app step pushes an app signed on this computer over adb; the publisher-signed 0.2.0 APK is a separate
+   manual browser install from <https://pocketside.porb.dev/>. The phone app archive still comes from
    `phone/release.json` over HTTPS with its size, SHA-256 and `SHA256SUMS` checked.
 
 Where codes and permissions come from:

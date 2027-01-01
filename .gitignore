@@ -8,6 +8,7 @@ __pycache__/
 *.zip
 *.log
 *.partial
+/tests/ask.json
 build/
 /out/
 .idea/

@@ -1,3 +1,5 @@
+-- SPDX-License-Identifier: LicenseRef-MITNC-1.1
+-- Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 -- The phone's windows and the keyboard they take. Every part runs on its own: a part that this Omarchy version lacks,
 -- or that fails, is left out and named in the log, and the others go on.
 

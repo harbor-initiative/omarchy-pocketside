@@ -9,16 +9,17 @@ not expect. Where a feature works only under conditions, they are here.
   release.** The signed 0.2.0 APK and metadata are hosted at `https://pocketside.porb.dev/`, and the repository
   release `v0.2.0` (including the phone archive in `phone/release.json`) is published. The wizard, browser
   install, publisher-signed APK, 0.1.x-to-0.2.0 migration and hosted page have not yet completed the real-phone
-  proof; only the 0.1.1 validation below is recorded. Treat every 0.2.0 flow as untested on a real phone.
+  proof; only the 0.1.1 real-phone validation (LAN QR pairing and the Android 17 local-network permission) is
+  recorded. Treat every new 0.2.0 flow as untested on a real phone.
   Computer-generated ADB pairing QR (`WIFI:T:ADB`), install QR and wizard ADB QR flows are not implemented in
   0.2.0; ADB pairing uses the phone's six-digit code and the wizard shows only the LAN pairing QR. They are
   documented later improvements.
 - **One phone, one computer.** Pocketside has only ever run on one Android phone with Android 17 and one Omarchy
   computer. Other phones are **untested**, including other makers and other Android versions on a real phone.
-- **LAN transport and QR pairing** are implemented and covered by sealed tests. The product QR pairing flow and
-  the Android 17 local-network permission flow were validated on a real phone. A full setup/bridge run over LAN
-  and long background use have **not yet run on a real phone**. There is no mDNS/NSD discovery for the link and
-  the app has no camera QR scanner.
+- **LAN transport and QR pairing** are implemented and covered by sealed tests. In 0.1.1 the product QR pairing
+  flow and the Android 17 local-network permission flow were validated on a real phone. A full setup/bridge run
+  over LAN and long background use have **not yet run on a real phone**. There is no mDNS/NSD discovery for the
+  link and the app has no camera QR scanner.
 - **Android 14 or newer** is required for the core. Real Android 14 and 15 are untested; the code was compiled
   against their Android versions and checked against Android's sources, and the stand-ins exercise it.
 - **Omarchy 4.5+** is required. It was built on 4.6.3; **4.5 is untested**.

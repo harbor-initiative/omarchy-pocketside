@@ -19,10 +19,11 @@ Android 14-16 on a real phone, Omarchy 4.5, other languages and many options are
 
 **0.2.0 onboarding is published as the GitHub release `v0.2.0`** (graphical wizard, browser install,
 publisher-signed APK and the static page at `https://pocketside.porb.dev/`). The signed 0.2.0 APK and metadata
-are hosted there. 0.2.0 has not completed the real-phone proof and has not been validated on a real phone; its
-wizard, browser install, publisher-signed APK, migration and hosted page remain unverified on a real phone. ADB
-pairing uses the six-digit code; computer-generated ADB pairing QR (`WIFI:T:ADB`), install QR and wizard ADB QR
-flows are not implemented in 0.2.0. 0.1.1 is the previous release.
+are hosted there. 0.2.0 has not completed the real-phone proof: its wizard, browser install, publisher-signed
+APK, migration and hosted page remain unverified on a real phone (the earlier 0.1.1 LAN QR pairing and Android 17
+local-network permission flows were validated on a real phone). ADB pairing uses the six-digit code;
+computer-generated ADB pairing QR (`WIFI:T:ADB`), install QR and wizard ADB QR flows are not implemented in
+0.2.0. 0.1.1 is the previous release.
 
 ## Scope
 

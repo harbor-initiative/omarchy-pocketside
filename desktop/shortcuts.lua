@@ -1,3 +1,5 @@
+-- SPDX-License-Identifier: LicenseRef-MITNC-1.1
+-- Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 -- The shortcuts, all with Super and Ctrl. Numbers are places on the phone, arrows are its swipes:
 --   1 Home, 2 open apps, 3 all apps, 4 Settings, 5 screenshot on the phone
 --   left Back, right the last app, down notifications (again: quick settings), up closes them
