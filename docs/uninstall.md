@@ -56,8 +56,13 @@ items must be undone first.
 
 - Stops and disables the user service `pocketside.service` (and its unit file), then walks `placed.json`
   backwards one item at a time: checks, removes, checks again, takes the item off the list.
-- Removes the phone app only if it is signed with this computer's key; an app signed with another key or set up
-  for another computer is left and named. App rights go with our app.
+- Removes the phone app only if it is signed with this computer's key (as an adb-pushed 0.2.0 app and a 0.1.x app
+  are); an app signed with another key, another computer's app or a 0.2.0 browser-installed app signed with the
+  Pocketside publisher key is left and named. App rights go with our app. The 0.2.0 onboarding wizard and
+  `phone/download.json` add no new computer-side user files; the download metadata lives in the public repository,
+  not in your home folder. A browser-installed publisher-signed app must be removed on the phone by hand:
+  Settings > Apps > Pocketside > Uninstall (or `adb uninstall io.github.harbor_initiative.pocketside`), which also
+  erases its app data and old pairing.
 - Removes the rights this computer's setup gave the app: notification listener, battery exemption, its own
   notifications, login-code access (Android 15+, only if it had been given), and Android 17's local-network
   permission (`ACCESS_LOCAL_NETWORK`, only if setup gave it in LAN mode). Draw-over-other-apps is never given by
@@ -108,6 +113,9 @@ Uninstall leaves, and says it leaves:
 - Lines in the computer's system journal and Android's own logs and usage records.
 - The bar's entry in Omarchy's plugin list and its `shell.json` entry until `omarchy plugin remove` (and that
   file's layout after unpinning the dock icon).
+- A 0.2.0 browser-installed app signed with the publisher key: `pocketside uninstall` does not remove it because
+  it is not signed with this computer's key; remove it on the phone by hand (Settings > Apps > Pocketside >
+  Uninstall). Its helper, adb pairing and computer-side files are still removed by uninstall; the app is named.
 - Your own other files.
 
 That is the complete closed list of what may be left. Anything else is a fault; run uninstall again and report it
@@ -121,7 +129,8 @@ files when the phone folder cannot be cleared). It keeps only what a second run 
 with the serial, the adb key folder, the signing key to recognise our app, the installed command and current
 version. It also prints the by-hand steps:
 
-- Settings > Apps > Pocketside > Uninstall (removes the app and its rights);
+- Settings > Apps > Pocketside > Uninstall (removes the app and its rights; this is also how to remove a 0.2.0
+  browser-installed publisher-signed app that uninstall left);
 - Developer options > Wireless debugging > Paired devices: remove this computer;
 - turn off Wireless debugging and Developer options;
 - turn off Tailscale on the phone if you no longer use it;

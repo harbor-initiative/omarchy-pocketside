@@ -1,14 +1,32 @@
 # Setup guide
 
-**0.1.1 has terminal setup only.** A computer-side graphical onboarding wizard with a QR code to download the
-phone app and help connect the phone is planned for the first minor update (0.2.0); it is not part of this release.
+**0.2.0 is unreleased in this tree; the latest published release is 0.1.1.** The unreleased 0.2.0 onboarding
+release adds a computer-side graphical wizard, a static download page at `https://pocketside.porb.dev/` and a
+publisher-signed phone APK. It is experimental and is published only after the real-phone proof, privacy/security
+review and clean gates are complete. The published 0.1.1 release uses terminal setup; 0.2.0 adds the wizard. Both interfaces drive the same
+resumable setup steps, and terminal setup stays fully supported for scripting, repair, headless use and failure
+recovery.
 
-Pocketside connects this computer with your Android phone. Setup is a guided terminal session of about ten
-minutes. It can be stopped with Ctrl+C at any point; what is done stays, and running `pocketside setup` again
-continues where it stopped. Ctrl+C exits with code 130 and prints no traceback.
+Pocketside connects this computer with your Android phone. Setup is a guided session of about ten minutes. It
+can be stopped at any point (Escape/Cancel in the wizard, Ctrl+C in the terminal); what is done stays, and running
+setup again continues where it stopped. Ctrl+C exits with code 130 and prints no traceback.
 
-Start it from the bar (**Set up** / **Finish setup**). Before the first setup has installed the `pocketside`
-command, start it by hand with
+## Start setup
+
+**Graphical wizard (0.2.0, unreleased).** Click **Set up** / **Finish setup** in the bar (or the menu row **Set up
+Pocketside...** / **Finish setup...**), or run `pocketside onboard`. `pocketside onboard` asks the running shell to
+open the wizard overlay; if that is unavailable it opens a standalone Qt Quick window using the same protocol; if
+neither can open it prints `Run setup in a terminal: pocketside setup` and changes nothing. The wizard refuses to
+open (and closes) while this computer is locked, so a pairing QR/link or code is never shown on a locked desktop.
+The wizard holds the same setup lock as the terminal commands, writes nothing into the plugin folder, never runs
+sudo and never installs packages: when a step needs a terminal command (the `omarchy pkg add ...` line, or
+`sudo pocketside system calls|internet|link`) it shows the exact command. Every refusal sentence from setup is
+shown verbatim with a remedy (retry, the six-digit pairing fallback, or **Open terminal setup**). Closing or
+cancelling clears the pairing record and leaves completed steps in place.
+
+**Terminal setup (all releases, including 0.1.1).** Choose **Use terminal setup** in the wizard or menu, or from
+the bar menu **Use terminal setup** / **Open terminal setup**. Before the first setup has installed the
+`pocketside` command, start it by hand with
 `python3 -B -I ~/.config/omarchy/plugins/harbor-initiative.pocketside/service/pocketside setup`; afterwards
 `pocketside setup` runs it. Run one step with
 `pocketside setup STEP` (`computer`, `pair`, `tailscale`, `keys`, `bridge`, `connected`, `choices`, `app`,
@@ -18,9 +36,50 @@ and Android SDK you install). `phone/release.json` names the published archive `
 SHA-256 `c077cdfc…98e078f`) in the `v0.1.1` release; setup and update download it over HTTPS, check its size, SHA-256 and `SHA256SUMS`, and update
 has no `--build` option. `setup`, `update` and `uninstall` hold one lock; a second one says so and ends.
 
+## Wizard steps (0.2.0, unreleased)
+
+The wizard mirrors the terminal steps and shows which are already done:
+
+1. **Welcome.** What will happen, prerequisites, that the phone needs unavoidable taps, and that every placed
+   file is recorded. **Start** / **Continue** runs the next step.
+2. **Connection.** Only when `link` is not set yet: **Tailscale** (default, same account on both) or **This local
+   network** (same Wi-Fi, no Tailscale). It writes `settings.json`; changing later uses `pocketside set link`.
+3. **Programs.** The same missing-program check; the one `omarchy pkg add ...` command is shown with **Check
+   again**, never run by the wizard; Tailscale sign-in is checked only in Tailscale mode, and LAN requires a
+   usable LAN address.
+4. **Pair with your phone.** The wizard can show a computer-generated ADB pairing QR
+   (`WIFI:T:ADB;S:studio-<random>;P:<random>;;`) to scan from the phone's **Wireless debugging** screen
+   (Developer options > Wireless debugging > Pair device with QR code). It listens for `_adb-tls-pairing._tcp` on
+   the local network, finds the phone that announced the QR's service name, and gives the password to `adb pair`
+   on standard input only, never as a command-line argument or in the log. The QR leaves the screen when paired,
+   cancelled or expired. The existing six-digit flow below is one click away (**Use the pairing code**) and is
+   used whenever mDNS, the QR scanner or the network cannot complete it. No insecure shortcut is used. If the
+   phone is already paired, the existing "Your phone is paired already." sentence is shown and nothing changes.
+5. **Keys and phone helper.** Makes this computer's keys once, fetches the verified phone archive from the GitHub
+   release named in `phone/release.json`, pushes the helper dex, starts it and pins its certificate. Progress
+   text only.
+6. **Pocketside on your phone.** In 0.2.0 the browser install from `https://pocketside.porb.dev/` is the default:
+   the wizard shows an install QR for that page and the tap guide below. If the phone is already paired over adb,
+   the existing adb install path is also offered. A 0.1.x app signed on this computer is detected first and the
+   migration notice below is shown; an adb install refused because the signer changed follows the same path.
+7. **Phone permissions.** Grants the rights adb can grant (notification listener, battery, own notifications,
+   local network on Android 17 in LAN mode, login codes only when `codes` is on) and lists the exact Settings
+   taps for anything refused, including Android 13+ **Allow restricted settings** for notification access before
+   granting it. Nothing is reported as granted until verified.
+8. **Connect.** In LAN mode the wizard shows the one-time `pocketside://pair?...` URI as a QR drawn by the
+   in-process encoder, with the paste-able link as fallback, a countdown, and **Show a new code** after timeout.
+   In Tailscale mode the existing adb `Setup` broadcast enrollment is used. An existing phone pin shows the
+   existing take-over confirmation. The QR/link/token stay in memory only while that screen is open.
+9. **Optional features.** The existing "What may it do?" choices; all off, **Continue** skips.
+10. **Check and finish.** Runs `pocketside check` and shows each line with its remedy, then the same finish
+    sentence as terminal setup. Errors are the existing fixed sentences, never stack traces; **Open terminal
+    setup** is always one action away.
+
 ## What you need before starting
 
-- Your phone beside you, unlocked, on the same Wi-Fi as this computer.
+- Your phone beside you, unlocked, on the same Wi-Fi as this computer. The browser download of the 0.2.0 phone
+  APK needs internet; pairing and the phone helper still use the local network even when the link transport is
+  LAN or Tailscale.
 - **Omarchy 4.5 or newer** (built and checked on 4.6.3; 4.5 untested).
 - **Android 14 or newer** (only Android 17 on one Android phone has been tested). `lock`, `apps`, `add` and `search`
   need **Android 16 or newer** and say "Not possible on this phone" on older Android. Android 14 and 15 lack the
@@ -156,8 +215,11 @@ The phone side:
   3. Tap the words Wireless debugging, then Pair device with pairing code. Leave that page open.
 ```
 
-The names differ a little from phone to phone. The six-digit code comes from that page on the phone; setup
-passes it to `adb pair` on standard input, never as a command-line argument. Setup reads the serial from the
+The names differ a little from phone to phone. In 0.2.0 the wizard can instead show a computer-generated pairing
+QR for **Pair device with QR code** on that Wireless debugging screen; it finds the phone over mDNS and passes
+the QR password to `adb pair` on standard input. The six-digit code is the fallback: it comes from the
+pairing-code page on the phone, setup passes it to `adb pair` on standard input, never as a command-line
+argument. Setup reads the serial from the
 phone it connected to and compares it with the announced serial; later connections go only to that serial, which is
 announced on the local network and checked against the phone's answer but is not a cryptographically pinned
 identity.
@@ -218,16 +280,72 @@ Press Enter to install it, or type n to leave it out:
   phone's screen still works, but alerts and sharing from the phone do not, and options that need the app
   (`apps`, `camera`, `music`, `quiet`, `ring`) cannot be switched on. Run `pocketside setup app` later to install
   it and set `alerts` back to true; in LAN mode that run also shows the QR/link enrollment.
-- The app is signed with a key made on this computer. Setup checks the certificate of an app already on the
-  phone: an app signed with another key or set up for another computer gets its own sentence and nothing is
-  changed without your yes.
+- **Signing differs by release and install path.** In 0.1.x the app is signed with a key made on this computer.
+  In 0.2.0 the browser-installable APK from `https://pocketside.porb.dev/` is signed with the offline Pocketside
+  publisher key (APK Signature Scheme v2), while an app pushed over adb by setup is still signed on this
+  computer. Android only updates an app whose package ID, signing certificate and versionCode allow it, so a
+  0.1.x per-computer-signed app cannot update in place to the publisher-signed 0.2.0 APK; the migration below
+  applies. Setup checks the certificate of an app already on the phone, compares it with this computer's key and
+  the published publisher fingerprint, and names a different signer before changing anything; nothing is
+  replaced without your yes.
 - The phone must be unlocked while the app's rights are given.
+
+### Browser install, publisher signing and Android gates (0.2.0, unreleased)
+
+The 0.2.0 APK is downloaded from the static page `https://pocketside.porb.dev/` and installed in the phone's
+browser. The page is self-contained (inline CSS, system fonts, no JavaScript, no analytics, no cookies, no
+third-party requests) and shows the version, versionCode, file size, SHA-256, signer certificate SHA-256
+fingerprint and the `sha256sum`/`openssl` commands to check the download against `SHA256SUMS`, `SHA256SUMS.sig`
+and `publisher-cert.pem`; the same values are in `latest.json` (and the public `phone/download.json` uses the same
+schema-1 fields; it is a `"signed": false` placeholder until release). The site block on the server has no
+access log configured; see [privacy.md](privacy.md) for the exact wording and the operational server/TLS caveat.
+
+These Android prompts are unavoidable; Pocketside cannot accept them for you:
+
+1. Download the APK from the page (the wizard's install QR opens it) and open it.
+2. If asked, allow **Install unknown apps** for the browser that opened it (Settings > Apps > Special app access >
+   Install unknown apps > browser > Allow), then return to the APK.
+3. Tap **Install**. If Google Play Protect warns or scans the app, choose install anyway only after checking the
+   SHA-256 values above. Play Protect is Android's security service; it may send app details to Google. That is
+   outside Pocketside's control and is not Pocketside telemetry.
+4. On phones with Samsung **Auto Blocker** on (on by default on some devices), temporarily turn it off in
+   Settings > Security and privacy > Auto Blocker to install or update, then turn it back on if you want.
+5. On Android 13 and newer, notification access may be blocked by **restricted settings**. If its toggle is
+   greyed out: Settings > Apps > Pocketside > three-dot menu > **Allow restricted settings**, confirm, then grant
+   notification access again.
+6. Open **Pocketside** and continue to connect in the wizard.
+
+**Android Developer Verification** is outside Pocketside's control: Google has said verification starts for
+participating app stores in Brazil, Indonesia, Singapore and Thailand from September 2026 and expands to all
+apps on certified Android devices in 2027. Unregistered apps can be blocked; Google describes a one-time
+advanced flow that may include a 24-hour security delay. Requirements vary by region/device and can change;
+check Google's current help. Pocketside provides no bypass advice.
+
+### Upgrading from 0.1.x per-computer-signed installs (0.2.0, unreleased)
+
+A publisher-signed 0.2.0 APK cannot install as an update over a 0.1.x app signed on your computer, and Android's
+proof-of-rotation cannot bridge many unrelated per-computer keys to one publisher key. The one-time migration is:
+
+1. Uninstall the old app on the phone: Settings > Apps > Pocketside > Uninstall (or, after explicit
+   confirmation, `adb uninstall io.github.harbor_initiative.pocketside`). This erases the app's data and old
+   pairing.
+2. Install the 0.2.0 APK from the download page (or the adb push path if you use it).
+3. Run setup/wizard again and replace the old pairing (LAN QR/link or Tailscale adb enrollment) and let setup
+   re-enroll the phone. The computer asks before replacing the stale `app.crt` pin; the old pin and live
+   sessions are revoked.
+
+The package ID stays `io.github.harbor_initiative.pocketside`, so there is no second app. The helper in
+`/data/local/tmp/pocketside/`, Wireless debugging and adb pairing are separate from the app and stay until setup
+or uninstall removes them. Android refuses installing an older version over a newer one. The same
+uninstall/reinstall rule applies if you switch between an app signed on this computer and the publisher-signed
+APK. `pocketside uninstall` removes the app only when it is signed with this computer's key; a browser-installed
+publisher-signed app is left and named, so uninstall it by hand on the phone.
 
 ### LAN mode: QR / link enrollment
 
 In LAN mode the app's certificate is enrolled after the app is installed and its rights are given (setup's
-`exchange` step for LAN). Setup prints a one-time link and, when the `qrencode` program is installed, a terminal
-QR code:
+`exchange` step for LAN). Setup prints a one-time link and draws a QR code in-process (no `qrencode` program is
+needed); in 0.2.0 the wizard shows the same URI as a QR with the link beside it:
 
 ```
 Pairing code: Open Pocketside on your phone and scan this code, or open the link below on your
@@ -413,4 +531,7 @@ shows "Finish the update": run `pocketside update`.
   them (see [options.md](options.md)); `model get` downloads nothing.
 - The phone part comes from `phone/release.json`; `pocketside setup --build` builds it locally (JDK and Android
   SDK needed).
+- The 0.2.0 browser APK is downloaded by you from `https://pocketside.porb.dev/`; setup does not install a
+  browser, change Android's unknown-sources, Play Protect, Auto Blocker or Developer Verification settings, or
+  bypass those gates.
 - Nothing is installed on another computer or phone.

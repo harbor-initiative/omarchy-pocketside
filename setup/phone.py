@@ -43,6 +43,7 @@ OUTPUT_LIMIT = 1 << 20                        # bytes of one answer from adb; mo
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 SEND_MODES = ("400", "600")                     # option files are read-only; the rest is private
 MODEL_JSON = Path(__file__).resolve().parent.parent / "phone" / "model.json"
+DOWNLOAD_JSON = Path(__file__).resolve().parent.parent / "phone" / "download.json"
 MODEL_DIR = PDIR + "/model"
 INTERNET_DIR = PDIR + "/internet"
 SUMS = "model.sums"
@@ -99,10 +100,26 @@ UNPAIR_BY_HAND = ("Pocketside couldn't remove this computer from your phone's pa
                   "Developer options > Wireless debugging > Paired devices, and remove this computer yourself.")
 UNPAIR_MANY = ("More than one entry on your phone's paired devices matches this computer, so none was removed. "
                "On the phone, remove the one for this computer by hand.")
-APP_OTHER_KEY = ("Pocketside's app on your phone is signed with another key, so it was left. Uninstall it on the "
-                 "phone yourself if you do not want it.")
+APP_OTHER_KEY = ("Pocketside's app on your phone is signed with another key, so it was left. If it was signed on a "
+                 "computer for 0.1.x, the 0.2.0 download is publisher-signed and cannot update it in place: uninstall "
+                 "Pocketside on the phone (Settings > Apps > Pocketside > Uninstall), install the 0.2.0 app from "
+                 "https://pocketside.porb.dev/, then pair the phone again with setup.")
 APP_UNKNOWN = ("The key of Pocketside's app on your phone could not be read, so the app was left. Uninstall it on the "
                "phone yourself if you do not want it.")
+APP_MIGRATE_PUBLISHER = ("Pocketside's app on your phone was signed on this computer, as 0.1.x was. The 0.2.0 app "
+                         "from the download page is signed with Pocketside's publisher key, so Android cannot update "
+                         "the old app in place. Uninstall Pocketside on the phone (Settings > Apps > Pocketside > "
+                         "Uninstall), which erases its app data; install the 0.2.0 app from "
+                         "https://pocketside.porb.dev/, then pair the phone again with setup.")
+APP_PUBLISHER_KEY = ("Pocketside's app on your phone is signed with Pocketside's publisher key, so the copy setup "
+                     "signs on this computer cannot update it in place. Uninstall Pocketside on the phone "
+                     "(Settings > Apps > Pocketside > Uninstall), which erases its app data; install the app again, "
+                     "then pair the phone again with setup.")
+DOWNLOAD_BAD = "The download file phone/download.json is damaged. Get the release again, then run this again."
+CERT_LOCAL = "local"
+CERT_PUBLISHER = "publisher"
+CERT_UNKNOWN = "unknown"
+CERT_OTHER = "other"
 APP_STILL = "Pocketside's app is still on your phone. Uninstall it on the phone yourself, then run this again."
 INSTALL_TEXT = {
     "INSTALL_FAILED_UPDATE_INCOMPATIBLE": "other_key",
@@ -112,8 +129,10 @@ INSTALL_TEXT = {
     "INSTALL_FAILED_VERIFICATION_FAILURE": "blocked",
 }
 INSTALL_SENTENCE = {
-    "other_key": ("Another copy of Pocketside's app is on your phone, signed with another key. Uninstall it on the "
-                  "phone (Settings > Apps > Pocketside > Uninstall), then run setup again."),
+    "other_key": ("Another copy of Pocketside's app is on your phone, signed with another key. The 0.2.0 download is "
+                  "publisher-signed and cannot update a per-computer-signed app in place. Uninstall Pocketside on the "
+                  "phone (Settings > Apps > Pocketside > Uninstall), which erases its app data; install the 0.2.0 app "
+                  "from https://pocketside.porb.dev/, then pair the phone again with setup."),
     "older": "Your phone has a newer copy of Pocketside's app than this computer. Run update on this computer.",
     "no_space": NO_SPACE,
     "user": ("Your phone doesn't let this user install apps. Use the phone's main user, not a work profile or a "
@@ -266,6 +285,46 @@ def own_cert_sha():
     """The SHA-256 of this computer's app certificate, from the key folder sign.py made (CONFIG/sign)."""
     import sign
     return hashlib.sha256(sign.cert_der(own.adb_home().parent / "sign" / sign.CERT_NAME)).hexdigest()
+
+
+def load_download(root=None):
+    """phone/download.json, checked: metadata for the publisher-signed download, or None when the file is absent.
+    A placeholder (signed false with null values) is valid metadata with no publisher fingerprint yet."""
+    import publisher
+    import sign
+    path = Path(root) / "phone" / "download.json" if root is not None else DOWNLOAD_JSON
+    try:
+        text = path.read_text()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise Refused(DOWNLOAD_BAD) from None
+    try:
+        data = json.loads(text)
+        publisher.validate_meta(data)
+    except (ValueError, sign.Refusal):
+        raise Refused(DOWNLOAD_BAD) from None
+    return data
+
+
+def publisher_cert_sha(root=None):
+    """The publisher certificate's SHA-256 fingerprint from phone/download.json, or None while unsigned or unreadable."""
+    try:
+        data = load_download(root)
+    except Exception:
+        return None
+    return data["signer_sha256"] if data and data.get("signed") else None
+
+
+def app_cert_kind(theirs, mine=None, publisher=None):
+    """Classify the installed app's signing certificate: this computer's key, the publisher key, unknown, or other."""
+    if theirs is None:
+        return CERT_UNKNOWN
+    if mine is not None and theirs == mine:
+        return CERT_LOCAL
+    if publisher is not None and theirs == publisher:
+        return CERT_PUBLISHER
+    return CERT_OTHER
 
 
 TWO_ADDRESSES = "Two devices answer to your phone's name. Do this on a network you trust."
@@ -972,6 +1031,14 @@ class Phone:
                 local.unlink()
             with contextlib.suppress(OSError):
                 folder.rmdir()
+
+    def app_kind(self, root=None):
+        """Whether the installed app is signed with this computer's key, the publisher key, another key, or cannot be read."""
+        try:
+            mine = own_cert_sha()
+        except Exception:
+            mine = None
+        return app_cert_kind(self.app_cert(), mine, publisher_cert_sha(root))
 
     def uninstall_app(self):
         """Take the app away when it is signed with this computer's key; the app is told to end its quiet mode first.

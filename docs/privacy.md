@@ -25,16 +25,25 @@ advertisement is sent for the link.
 | Files from the phone | your Pictures and Downloads folders, in "From phone" (or chosen folders) | Files you save or that are saved when `save` is on. Yours; they stay after uninstall. |
 | Phone folder | `/data/local/tmp/pocketside/` (700) | Helper, option dexes, scrcpy server, certificates, this computer's certificate, config/pid/logs, and option files (`model/`, `internet/`, `kit/` when used). |
 | Phone app data | Android app storage for `io.github.harbor_initiative.pocketside` | Pairing number, secret, alert queue and settings. Cleared by `forget` or uninstalling the app. |
-| App on the phone | installed by setup, signed on this computer | Only if you did not type `n`; `alerts` false when left out. |
+| App on the phone | installed by setup over adb or (0.2.0) downloaded from https://pocketside.porb.dev/ and installed by the browser | 0.1.x and an adb-pushed 0.2.0 app are signed on this computer; the 0.2.0 browser APK is signed with the offline Pocketside publisher key. Only if you did not type `n`; `alerts` false when left out. |
 
 Folders come from the XDG variables with their usual defaults. Nothing is written in the plugin folder.
+
+The unreleased 0.2.0 onboarding wizard (`pocketside onboard`, bar **Set up**) talks to the existing setup code over a
+local newline-delimited JSON pipe on standard input/output. It writes only the same config/state files setup
+already uses and adds no separate wizard data record. The one-time `pocketside://pair` URI, QR matrix, pairing token
+and ADB six-digit/QR password are held in memory only while their screen or step is active; they are never put in a
+file, log, process argument, error text or QML console output. Closing or cancelling clears the pairing record and
+runs the same cleanup as terminal setup. The wizard also refuses to open or stay open while the computer is locked.
+The in-process QR encoder replaces the optional `qrencode` program for both terminal and wizard QR drawing.
 
 ## LAN pairing token and transport lifecycle
 
 - **Pairing link/QR:** the `pocketside://pair` URI contains the computer certificate fingerprint, first LAN
-  address/port, opaque host id, single-use 32-hex token and expiry. Setup prints it to the terminal and, if
-  `qrencode` is installed, draws the same URI as a terminal QR. The token is never logged, passed as a command
-  argument or written to `events.log`; `qrencode` receives the URI on standard input only.
+  address/port, opaque host id, single-use 32-hex token and expiry. Setup prints it to the terminal and draws the
+  same URI as a terminal QR with the built-in encoder; the 0.2.0 wizard renders it as a QR in the overlay (or
+  standalone window) with the paste-able link. The token is never logged, passed as a command argument or written
+  to `events.log`, and it never leaves the process except as the QR/link shown to you.
 - **Host record:** `~/.config/pocketside/link/pair.json` (600) stores only the token's SHA-256 hash, its expiry
   (600 s after issue) and the replace flag; it never stores the token itself. It is active only in LAN mode:
   the service clears it in Tailscale mode (which never uses the pairing context) and removes stale, expired or
@@ -172,8 +181,11 @@ program running as your user can read it. That is accepted and stated in [securi
 - `pocketside uninstall` removes everything setup recorded: keys, settings, installed copies, the local model
   copy's pinned files (`DATA/model`: 12 names plus `NOTICE.txt`/`model.sums`; unknown files you put there stay),
   `calls.json`/`internet.json`, `RUN/search`, `RUN/internet`, `RUN/guard.sock` and `RUN/internet-install.conf`,
-  phone helper/app, app rights, pairing and the phone folder's closed lists (`model/` payloads and `internet/`
-  scripts/key/log, leaving unknown files/subfolders/symlinks named); it asks "save" or "drop" for waiting files.
+  phone helper/app (only when the app is signed with this computer's key; a browser-installed publisher-signed
+  app is left and named for removal by hand), app rights, pairing and the phone folder's closed lists (`model/`
+  payloads and `internet/` scripts/key/log, leaving unknown files/subfolders/symlinks named); it asks "save" or
+  "drop" for waiting files. The 0.2.0 wizard and `phone/download.json` add no new computer-side user state files;
+  the public download metadata is a repository file, not data from your devices.
   Files you saved from the phone, files you fetched for the model elsewhere, Tailscale (optional), packages you
   installed, developer options/Wireless debugging on the phone, and system/Android logs stay. The LAN firewall
   marker and UFW rule are root items: take them out with `sudo pocketside system link --undo` before uninstall;
@@ -198,6 +210,31 @@ the repository.
   HTTP, no data in the request) and `https://1.1.1.1/cdn-cgi/trace` (Cloudflare's trace service, HTTPS). These
   reveal your computer's IP address to those services as any web request does. No other data is sent. When the
   option is off, nothing is requested.
+- **The hosted download page (0.2.0, unreleased):** `https://pocketside.porb.dev/` is a static, self-contained
+  `index.html` with inline CSS and system fonts: no JavaScript, no analytics, no cookies, no third-party fonts or
+  subresources, no `Set-Cookie`, and no outbound request when the page renders. The Caddy site block for
+  `pocketside.porb.dev` is configured with **no `log` directive**, so the site writes no access log. Server and TLS
+  software outside the site block (the Caddy process, host OS/system journal, DNS or hosting provider) can keep
+  ordinary operational logs; those are not used for analytics or tracking, and the site block adds no access log of
+  its own. Serving any request necessarily exposes your IP address to the server's network stack as with any HTTPS
+  site. The page and release files contain no pairing token, account, personal data or private key: only the
+  version, versionCode, APK size/SHA-256, signer certificate SHA-256 fingerprint, checksums, public certificate and
+  links to the public repository/docs; the public repository's `phone/download.json` and the site's `latest.json`
+  share the same schema-1 fields (placeholder `"signed": false` with null values until release). The page's only
+  external links are user-clicked links to the source and documentation; nothing is embedded from another origin.
+  Checksums and the detached signature are generated on the signing machine and re-verified on the host after
+  upload (`sha256sum -c` and `openssl`; `setup/publisher.py verify SITE` checks the whole tree).
+- **Android install gates (0.2.0):** Google Play Protect, Samsung Auto Blocker, Android's unknown-source and
+  restricted-settings screens, and Android Developer Verification are Android/OEM security services outside
+  Pocketside's control. Play Protect may scan a browser-installed APK and may send app details to Google; the
+  restricted-settings and Auto Blocker screens can block installation, updates or notification access until you
+  change the phone's settings or follow Google's official Developer Verification flow. Pocketside has no
+  telemetry and cannot bypass, pre-accept or automate these gates.
+- **Publisher signing (0.2.0, unreleased):** the public repository and download page may hold only the public
+  publisher certificate and its SHA-256 fingerprint; the private publisher signing key is offline, encrypted,
+  backed up separately and never in the repository, CI, this computer's runtime state or the web host. The
+  publisher key authenticates the APK package only, not any pairing link or TLS identity. The computer-side adb
+  path keeps signing its locally pushed app with this computer's local key. See [security.md](security.md).
 - **Tailscale (optional transport):** in the default transport Tailscale carries the link and the phone/computer
   addresses on its tailnet; its own privacy policy and tailnet ACLs apply, and Pocketside adds no firewall rule for
   it. In LAN mode Tailscale is not used for the link (the `internet` option still requires it). LAN mode uses

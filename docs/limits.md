@@ -5,6 +5,11 @@ not expect. Where a feature works only under conditions, they are here.
 
 ## Tested devices and versions
 
+- **0.2.0 onboarding is unreleased and experimental.** The latest published release is 0.1.1. The wizard,
+  computer-generated ADB pairing QR, browser install, publisher-signed APK, 0.1.x-to-0.2.0 migration and hosted
+  page at `https://pocketside.porb.dev/` have not yet completed the real-phone proof, privacy/security review and
+  clean gates; only the 0.1.1 validation below is recorded. Until then, treat every 0.2.0 flow as untested on a
+  real phone.
 - **One phone, one computer.** Pocketside has only ever run on one Android phone with Android 17 and one Omarchy
   computer. Other phones are **untested**, including other makers and other Android versions on a real phone.
 - **LAN transport and QR pairing** are implemented and covered by sealed tests. The product QR pairing flow and
@@ -27,10 +32,34 @@ not expect. Where a feature works only under conditions, they are here.
   with this version".
 - **Phone part release:** `phone/release.json` names `pocketside-phone-0.1.1.zip` (507,952 bytes, SHA-256
   `c077cdfc…98e078f`) in the `v0.1.1` release; setup/update download it over HTTPS and check its size, SHA-256 and `SHA256SUMS`. Building locally
-  with `pocketside setup --build` needs a JDK and Android SDK you install yourself.
+  with `pocketside setup --build` needs a JDK and Android SDK you install yourself. The 0.2.0 publisher-signed
+  browser APK and the static page's checksums/fingerprint are separate from that archive and publish only at
+  release; `phone/download.json` (and the site's `latest.json`, same schema-1 fields) carries `"signed": false`
+  with null bytes/SHA-256/fingerprint placeholders until the release is signed and staged. Note versionCode for
+  0.2.0 follows `phone/build.sh` (`major*10000 + minor*100 + patch` = 200, not 20000).
 
 ## Pairing and access
 
+- **Onboarding wizard surface (0.2.0, unreleased).** The in-plugin Qt Quick overlay is the primary surface, with a
+  standalone Qt Quick window as fallback and terminal setup as the last resort. If the overlay cannot be summoned
+  or rendered, `pocketside onboard` tries the standalone window and then prints the terminal setup command;
+  `pocketside setup` always works independently. The wizard never writes into the plugin folder, never starts a
+  second Quickshell/adb server, never runs sudo or installs packages, and refuses to open or closes on a locked
+  computer. Long pairing QR scannability at typical display scaling has **not yet been validated on a real
+  camera**; the paste-able link and terminal setup remain the fallback. Cancelling or timeout clears the pairing
+  record. The wizard's `pocketside onboard` command does not run project code on the command line with secrets,
+  and QR/link/token/ADB passwords stay in memory only while their screen is active.
+- **ADB pairing QR (0.2.0, unreleased).** The wizard's generated `WIFI:T:ADB;...` pairing QR requires the phone's
+  Wireless-debugging QR scanner, the same local network and working mDNS (`_adb-tls-pairing._tcp`); guest Wi-Fi,
+  client isolation, VPN-only paths or mDNS blocking break it. The exact accepted password length/charset and
+  whether the tested phone completes without another confirmation are still part of the real-phone proof, so the
+  six-digit pairing code remains the fallback. The QR password is passed to `adb pair` on standard input only and
+  never logged or put in argv.
+- **Custom pairing scheme (0.2.0 review item).** `pocketside://pair` is not ownership-verified by Android; another
+  app could register the same scheme. The explicit **Pair** tap, pinned computer certificate fingerprint,
+  single-use short-lived token and phone-side replace confirmation are the mitigations. A verified HTTPS App Link
+  on `pocketside.porb.dev` and an in-app scanner are documented as later improvements if the proof finds a real
+  interception risk; the app still has no camera QR scanner of its own.
 - **Wireless-debugging pairing is trusted-network only.** A paired computer has full control of the phone with
   developer rights. Setup shows the address, serial and model the phone announces over the local network (mDNS is
   unauthenticated) and asks you to check it is your phone before typing the six digits. The code is checked by
@@ -109,6 +138,50 @@ not expect. Where a feature works only under conditions, they are here.
   names the entry to remove by hand. Other Android versions were not tried for that removal.
 - **Developer options and Wireless debugging** are turned off by you on the phone after uninstall; Pocketside
   does not turn them off.
+
+## Browser install, Android gates and signing (0.2.0, unreleased)
+
+- **Browser install is not silent and does not remove adb.** Android requires the user to open the downloaded APK,
+  allow **Install unknown apps** for that browser (a Settings round-trip), tap **Install**, and handle any Play
+  Protect/Auto Blocker prompt. The wizard's browser path replaces only the app install step; the computer setup
+  still needs Wireless debugging and adb over the local network to pair the phone and install/start the helper.
+  Features that need the helper (screen, alerts, sharing, options) still need that setup; a browser-installed app
+  alone does not complete setup.
+- **Google Play Protect** may warn, block or scan apps from outside the Play Store and may send app details (and
+  related device/network information) to Google. It can also be turned on/off or configured by the user/device
+  policy. This is Android's security service, not Pocketside telemetry; Pocketside cannot bypass it and does not
+  claim the phone makes no contact with Google.
+- **Samsung Auto Blocker** (on by default on some One UI 6.1.1+ devices) can block installs from outside Galaxy
+  Store/Google Play and can block updates of a sideloaded app while enabled. The user may have to turn it off
+  temporarily and back on; Pocketside cannot change it.
+- **Restricted settings (Android 13+):** a freshly sideloaded app's notification access may be greyed out until
+  Settings > Apps > Pocketside > three-dot menu > **Allow restricted settings** is used. Setup/wizard lists the
+  taps; the app cannot grant this itself. Other OEM settings paths differ and were not tested.
+- **Android Developer Verification:** Google has said verification requirements begin for participating app
+  stores in Brazil, Indonesia, Singapore and Thailand from September 2026, with global expansion to all apps on
+  certified Android devices announced for 2027. Unregistered apps can be blocked on certified devices; Google
+  describes a one-time advanced flow that may include a 24-hour security delay. Requirements/dates vary by
+  region/device and can change. Pocketside gives no bypass advice; verify current Google help and register the
+  publisher before any region requires it. The exact behavior on the tested phone has not been recorded.
+- **Publisher signing and migration:** the 0.2.0 browser APK uses one offline publisher key (EC P-256, APK
+  Signature Scheme v2). Android cannot update a 0.1.x app signed on each computer with it in place, and v2 has no
+  proof-of-rotation lineage for many unrelated local keys; uninstall the old app (which erases its app data and
+  old pairing), install the 0.2.0 APK, and re-pair. The package ID stays
+  `io.github.harbor_initiative.pocketside`; downgrade is refused by Android. A locally signed adb-pushed app and
+  the publisher-signed APK also cannot update each other in place. Losing the publisher key means every installed
+  0.2.0 app must be uninstalled/reinstalled under a new key. The app does not check which key signed it; the
+  computer detects the installed certificate against its local key and the published publisher fingerprint. The
+  real-phone migration and `INSTALL_FAILED_UPDATE_INCOMPATIBLE` handling still need the proof sitting.
+  `pocketside uninstall` removes the app only when it is signed with this computer's key; a browser-installed
+  publisher-signed app is left in place and named, so remove it by hand on the phone (Settings > Apps >
+  Pocketside > Uninstall), which also erases its app data and pairing.
+- **Hosted static page (0.2.0, unreleased):** publication and the live check are not done yet. Before release the
+  page must be verified live for valid HTTPS, no redirect to a tracking domain, no cookies/`Set-Cookie`, no
+  third-party subresources, no outbound requests when rendered, configured security/cache/MIME headers, no `log`
+  directive in the site block, and checksums matching the served bytes. The page is static and has no JavaScript;
+  server/TLS/system operational logs outside the site block are still possible and are not used for analytics.
+  The publisher key and its backups are offline; only the public certificate/fingerprint and signed artifacts go
+  on the host.
 
 ## Alerts, login codes and clipboard
 

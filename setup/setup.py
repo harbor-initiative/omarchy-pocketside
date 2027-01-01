@@ -121,10 +121,14 @@ NO_LINK = ("Pocketside started on this computer, but your phone didn't reach it.
 NO_LINK_LAN = ("Pocketside started on this computer, but your phone didn't reach it. Check that both are on the same "
                "local network and that the firewall allows this computer's port, then run setup again.")
 APP_NO_FILE = "The app file for your phone is missing from this copy of Pocketside. Run setup again."
-APP_OTHER_KEY = ("The alerts app on your phone was set up with another key. Uninstall it on the phone (Settings > Apps "
-                 "> Pocketside > Uninstall), then run setup again.")
+APP_OTHER_KEY = ("The alerts app on your phone was set up with another key, so it cannot be updated in place. The "
+                 "0.2.0 download is publisher-signed: uninstall Pocketside on the phone (Settings > Apps > Pocketside "
+                 "> Uninstall), which erases its app data; install the 0.2.0 app from https://pocketside.porb.dev/, "
+                 "then run setup again to pair the phone again.")
 APP_UNKNOWN = ("The key of the alerts app on your phone could not be read, so it was left as it is. Uninstall it on "
                "the phone, then run setup again.")
+APP_MIGRATE_PUBLISHER = phone.APP_MIGRATE_PUBLISHER
+APP_PUBLISHER_KEY = phone.APP_PUBLISHER_KEY
 APP_OTHER_COMPUTER = ("The alerts app on your phone is set up for another computer, so nothing was changed. Run setup "
                       "again and type y to take it over.")
 APP_KEY_GONE = ("The alerts app on your phone has lost its key. Uninstall it on the phone (Settings > Apps > "
@@ -674,6 +678,28 @@ def choices(c):
     c.say("Change any of them with: pocketside option NAME on|off")
 
 
+def app_kind(p, root=SRC):
+    """Classify the app on the phone: this computer's key, the publisher key, unknown, or another key."""
+    try:
+        mine = phone.own_cert_sha()
+    except Exception:
+        mine = None
+    return phone.app_cert_kind(p.app_cert(), mine, phone.publisher_cert_sha(root))
+
+
+def app_migration(kind, target="local"):
+    """(code, sentence) when switching between a per-computer-signed and a publisher-signed app needs an explicit
+    uninstall, reinstall and re-pair; None when the install can go ahead."""
+    if target == "publisher":
+        if kind == phone.CERT_LOCAL:
+            return "app_migrate", APP_MIGRATE_PUBLISHER
+        if kind == phone.CERT_OTHER:
+            return "other_key", APP_OTHER_KEY
+    if target == "local" and kind == phone.CERT_PUBLISHER:
+        return "app_publisher", APP_PUBLISHER_KEY
+    return None
+
+
 def app(c):
     """The alerts app: one question for it and its rights together. Only Enter or a yes installs it; no answer, or any
     other text, leaves it out, and the setting `alerts` says so until `setup app` puts it in. An app of ours that is older than this version is replaced; a newer one stays."""
@@ -687,12 +713,15 @@ def app(c):
     if locked_code == 0 and locked_text.strip() == "locked":
         raise Refused(PHONE_LOCKED, "phone_locked")
     if p.installed_path():
-        theirs = p.app_cert()
-        if theirs is None:
+        kind = app_kind(p)
+        if kind == phone.CERT_UNKNOWN:
             raise Refused(APP_UNKNOWN, "app_unknown")
-        if theirs != phone.own_cert_sha():
+        if kind == phone.CERT_OTHER:
             raise Refused(APP_OTHER_KEY, "other_key")
         if app_plan(installed_code(p), app_code(fetch.release(SRC)["version"])) == "replace":
+            migration = app_migration(kind, "local")
+            if migration is not None:
+                raise Refused(migration[1], migration[0])
             c.say(APP_UPDATE)
             put_app(c, p)
     else:

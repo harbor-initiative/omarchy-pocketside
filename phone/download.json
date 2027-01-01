@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "signed": false,
+  "version": "0.2.0",
+  "version_code": 200,
+  "apk": "pocketside-0.2.0.apk",
+  "url": "https://pocketside.porb.dev/releases/0.2.0/pocketside-0.2.0.apk",
+  "bytes": null,
+  "sha256": null,
+  "signer_sha256": null,
+  "page_url": "https://pocketside.porb.dev/",
+  "latest_url": "https://pocketside.porb.dev/latest.json",
+  "certificate_url": "https://pocketside.porb.dev/releases/0.2.0/publisher-cert.pem",
+  "certificate_sha256_url": "https://pocketside.porb.dev/releases/0.2.0/publisher-cert.sha256",
+  "checksums_url": "https://pocketside.porb.dev/releases/0.2.0/SHA256SUMS",
+  "checksums_signature_url": "https://pocketside.porb.dev/releases/0.2.0/SHA256SUMS.sig"
+}

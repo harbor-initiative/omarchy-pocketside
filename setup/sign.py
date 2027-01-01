@@ -90,7 +90,7 @@ def cert_der(cert):
     return openssl("x509", "-in", str(cert), "-outform", "DER")
 
 
-def make_key(folder):
+def make_key(folder, subject=SUBJECT):
     """Make the key and certificate, or finish a pair that an earlier run left half-made.
 
     The key is written first and renamed into place, so a key file that exists
@@ -118,7 +118,7 @@ def make_key(folder):
         os.replace(tmp, key)
         print("Made a new signing key in %s; only your user can read it." % folder)
     tmp = folder / ("." + CERT_NAME + ".tmp-%d" % pid)
-    openssl("req", "-new", "-x509", "-key", str(key), "-subj", SUBJECT,
+    openssl("req", "-new", "-x509", "-key", str(key), "-subj", subject,
             "-days", str(CERT_DAYS), "-sha256", "-out", str(tmp))
     os.replace(tmp, cert)
 

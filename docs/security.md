@@ -20,7 +20,11 @@ refused. The `ring` command (`pocketside ring on|off`) still works while locked,
 not. If the plugin folder named by `placed.json` is deleted while the service runs, the service cuts the link to
 the phone, shows "The plugin folder is gone; run pocketside uninstall to finish." as its one need, logs one fixed
 line, and deletes nothing (keys, record and files stay; the phone cannot link again until uninstall or the folder
-is restored).
+is restored). The unreleased 0.2.0 onboarding wizard is a second front end over the same setup code: it runs
+under the same setup lock, writes nothing into the plugin folder, refuses to open or stays closed while the
+computer is locked, and never starts sudo, package installation or a terminal of its own. The 0.2.0 browser APK
+is authenticated by an offline publisher key separate from every TLS/pairing key, and the hosted download page is a
+static page with no access log configured (details below).
 
 ## Network listener and link
 
@@ -72,7 +76,9 @@ is restored).
   phone's answer but is not a pinned identity. Pair only on a network you trust: a paired computer has full
   control of the phone while Wireless debugging is on.
 - **LAN QR enrollment (LAN transport only):** setup shows a `pocketside://pair?v=1&id=...&fp=...&ep=...&token=...
-  &exp=...` link (and a terminal QR when `qrencode` is installed). Every endpoint must be RFC1918
+  &exp=...` link and draws a QR code in-process (no `qrencode` program is needed); in the unreleased 0.2.0 wizard
+  the same URI is rendered as a QR in the overlay/standalone window with the paste-able link beside it. Every
+  endpoint must be RFC1918
   (`10/8`, `172.16/12`, `192.168/16`) or link-local (`169.254/16`); loopback, public, CGNAT, multicast, broadcast
   and unspecified endpoints are rejected in production (loopback only in sealed tests). Opening the deep link
   only fills the **Connect to your computer** screen and asks for an explicit **Pair** tap; pasting the link
@@ -93,7 +99,22 @@ is restored).
   one is removed). A successful enrollment removes `pair.json`; normal pinned app/bridge JSON is never served on
   the pairing context, and replay after the record is removed fails the normal pinned-certificate check. An
   existing `app.crt` requires an explicit replace confirmation on the computer, and the phone asks before
-  forgetting a different computer's pairing. Cancelling either question changes nothing.
+  forgetting a different computer's pairing. Cancelling either question changes nothing. The QR/link/token stay
+  in memory only while their screen is active and are cleared on close, cancel, expiry or timeout; the pairing
+  record is removed on success, failure, timeout and cancellation. The `pocketside://pair` custom scheme is not
+  ownership-verified by Android: another installed app can register the same scheme. The explicit **Pair** tap
+  before any socket/token is sent, the exact computer certificate pin verified over TLS 1.3, the single-use
+  short-lived token and the phone-side replace confirmation limit that risk; a verified HTTPS App Link
+  (`assetlinks.json` on `pocketside.porb.dev` with the pairing payload in the fragment) and an in-app scanner are
+  documented as later improvements if a proof or security review finds a realistic interception risk. The wizard
+  and terminal setup share the same LAN-only pairing context and the same Tailscale path; the wizard adds no
+  weaker pairing path.
+- **ADB pairing QR (0.2.0, unreleased):** the wizard can generate a `WIFI:T:ADB;S:studio-<random>;P:<random>;;`
+  payload for the phone's Wireless debugging QR scanner. It listens for `_adb-tls-pairing._tcp` on the local
+  network, matches the requested service name, and passes the QR password to `adb pair` on standard input only
+  (never argv, a log, an error or QML output). The QR leaves the screen when paired, cancelled or expired; the
+  existing six-digit SPAKE2 flow remains the fallback. No insecure shortcut is taken when mDNS, the QR scanner or
+  the network fails.
 - **One phone; replacement and revocation:** the host accepts only the pinned `bridge.crt` and `app.crt`
   certificates. Replacing a phone through setup's confirmation (or the phone's replace confirmation) replaces the
   pins and revokes the old app and bridge pins and closes the old phone's live sessions; setup refreshes
@@ -125,6 +146,57 @@ is restored).
 - `forget` on the phone wipes the app's key, address, queue and alert numbers. Uninstall takes this computer off
   the phone's list of paired devices only when exactly one entry matches; otherwise it names the entry to remove
   by hand. Uninstall deletes this computer's adb key only after the phone has forgotten it.
+
+## Publisher signing, download page and wizard (0.2.0, unreleased)
+
+- **Two keys, two jobs.** The publisher key signs the browser-downloadable APK package only (APK Signature Scheme
+  v2, EC P-256). It is separate from each device's TLS/pairing certificate and from the per-computer key setup uses
+  for an adb-pushed app. The publisher private key is generated and kept offline on an owner-controlled machine,
+  encrypted at rest, with two encrypted backups in separate locations; it is never in the public repository, CI,
+  this server's web root or the runtime state. Only public artifacts are published: the signed APK,
+  `SHA256SUMS`, detached `SHA256SUMS.sig`, `publisher-cert.pem`, `publisher-cert.sha256` and `latest.json` with
+  version, versionCode, APK filename/size/SHA-256 and the signer certificate SHA-256 fingerprint (the public
+  repository's `phone/download.json` uses the same schema-1 fields; `setup/publisher.py verify` checks the whole
+  site tree, and the page prints `sha256sum`/`openssl` verification commands). Losing the
+  publisher key means every installed 0.2.0 app must be uninstalled and reinstalled under a new key: Android v2
+  has no proof-of-rotation lineage, and the documented rotation plan is a future publisher key change requiring
+  one reinstall. A downgrade/older-version APK is refused by Android.
+- **Migration from 0.1.x.** Android updates an app only when package ID, signing certificate and versionCode
+  allow it; unrelated per-computer keys cannot be rotated into one publisher key. Setup compares the installed
+  app's certificate with this computer's key and the published publisher fingerprint and, on a mismatch, states
+  that the 0.2.0 publisher-signed APK cannot update in place: the old app must be uninstalled on the phone (which
+  erases its data and old pairing) and the 0.2.0 APK installed, then the phone is re-paired. The helper in
+  `/data/local/tmp/pocketside/` and adb pairing are separate and remain until setup or uninstall removes them. The
+  package ID never changes, so no second app is created. The computer replaces the stale `app.crt` pin only
+  through the existing normal replace-confirmation path, revoking the old pin and live sessions. The same
+  one-time uninstall/reinstall applies when switching between a locally signed adb-pushed app and the
+  publisher-signed APK. `pocketside uninstall` removes the app only when it is signed with this computer's key,
+  so a browser-installed publisher-signed app is left and named for removal by hand on the phone; no new
+  computer-side files are added by signing or the wizard, and no private key is ever on the host.
+- **Static download page and no-log hosting.** `https://pocketside.porb.dev/` is a self-contained `index.html`
+  with inline CSS, system fonts, no JavaScript, no cookies, no analytics, no third-party fonts or subresources,
+  and no outbound request when rendered. The Caddy site block uses static file serving, security headers
+  (`nosniff`, frame denial, CSP `default-src 'none'` with inline style only, referrer/permissions/cross-origin
+  policies, HSTS), correct APK MIME type, no-cache HTML/`latest.json`/checksums and immutable versioned
+  APK/archive paths, and **no `log` directive**, so no site access log is written. Server and TLS software outside
+  the site block (Caddy process, host OS/system journal, DNS/hosting provider) can keep ordinary operational logs;
+  those are not used for analytics or tracking.   The page and artifacts hold no pairing token, account, personal
+  data or private key. Publication is staged and atomic on the same filesystem (versioned directory first, then
+  root `latest.json`, then `index.html`, with backup and rollback), and the host re-verifies `SHA256SUMS` after
+  upload.
+  `pocketside.porb.dev` is configured only after content approval and the live no-log/header/checksum check.
+- **Android install gates are outside Pocketside.** Unknown-sources/install-unknown-apps, Google Play Protect
+  (which may scan the APK and send app details to Google), Samsung Auto Blocker, Android 13+ restricted settings
+  for notification access, and Android Developer Verification are Android/OEM controls. The 0.2.0 page and wizard
+  explain them and give no bypass advice; Pocketside cannot pre-accept them, grant them to itself, or claim the
+  phone makes no contact with Google. Play Protect and Developer Verification are not Pocketside telemetry.
+- **Wizard protocol and secrets.** The wizard UI and backend speak newline-delimited JSON over standard
+  input/output; backend stderr is discarded and never displayed or logged. Events carry fixed-form progress text,
+  structured asks, refusal code/text and a `qr` payload for the active QR; pairing URI/token/ADB password never
+  appear in progress text, logs, event log, exception text, argv or QML console. The QR matrix is validated
+  (square, bits only, size ≤ 177) before drawing and cleared when the screen closes. One setup lock prevents a
+  concurrent setup/update/uninstall. The wizard adds no privileged operation: `pocketside onboard` does not run
+  terminal setup itself and falls back to standalone window, then to printing `pocketside setup` in a terminal.
 
 ## Helper with adb shell rights
 
@@ -408,6 +480,10 @@ unlocked. The model is Apache-2.0, llama.cpp is MIT; the NOTICE is generated by 
   runs their own shell on the phone; **local-network conditions** such as AP isolation, guest networks, routers or
   other devices on the same LAN, and anyone who obtains a valid pairing link/token before it is consumed or
   expires (the token is shown in the terminal/QR and is single-use).
+- **Android/OEM install security controls**, including Google Play Protect, Samsung Auto Blocker, Android's
+  unknown-source and restricted-settings screens, and Android Developer Verification; **the offline publisher
+  private key and its backups outside the published public certificate and artifacts** (the public repo, CI and
+  web host must hold only the public certificate/fingerprint and signed artifacts).
 
 ## Reporting a vulnerability
 

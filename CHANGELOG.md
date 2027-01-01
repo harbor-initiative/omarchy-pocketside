@@ -1,5 +1,66 @@
 # Changelog
 
+## 0.2.0 — unreleased (experimental onboarding)
+
+**Not released. The latest published release remains 0.1.1; 0.2.0 is published only after the real-phone proof,
+privacy/security review and clean gates.** The version, APK size/SHA-256 and publisher certificate fingerprint
+stay placeholders (`phone/download.json` has `"signed": false` and null values) until the release is signed.
+
+- **Graphical onboarding wizard.** The plugin adds a Qt Quick overlay (`bar/Onboard.qml`/`OnboardCard.qml`) and
+  a standalone fallback window (`desktop/OnboardWindow.qml`), opened from the bar **Set up** / **Finish setup**
+  or `pocketside onboard`. It drives the existing setup steps under the same lock (welcome, connection mode,
+  programs, pairing, keys/helper, phone app, permissions, connect, optional features, check) with structured
+  questions, refusal sentences shown verbatim with retry/fallback/terminal remedies, Escape/cancel cleanup, and
+  a locked-computer guard (refuses to open or closes on lock). It writes nothing into the plugin folder, never
+  runs sudo/package installs or a terminal, keeps pairing URI/QR/token/code in memory only while their screen is
+  active, and discards backend stderr. Terminal setup stays fully supported and one action away (**Use terminal
+  setup** / **Open terminal setup** / `pocketside setup`); if no wizard surface can open, `pocketside onboard`
+  prints the terminal setup command.
+- **Built-in QR encoder.** `setup/qr.py` encodes QR codes in-process for terminal setup and the wizard; the
+  optional `qrencode` program is no longer needed. The wizard renders the LAN pairing URI as a QR with the
+  paste-able link and copy action, and supports ADB pairing/install QR payloads with matrix validation, quiet
+  zone and no RTL mirroring.
+- **ADB pairing QR (backend work package).** The wizard can generate a `WIFI:T:ADB;S:studio-<random>;P:<random>;;`
+  pairing QR for the phone's Wireless debugging screen, find the announced `_adb-tls-pairing._tcp` service over
+  mDNS, and pass the password to `adb pair` on standard input only (never argv/logs). The six-digit SPAKE2 flow
+  remains the fallback; paired/cancelled/expired QR cleanup and no-token-in-logs checks are covered by sealed
+  tests; real-phone acceptance is pending the proof.
+- **Android install gates and browser path.** The 0.2.0 phone app is installed by the browser from
+  `https://pocketside.porb.dev/` by default (adb push remains available when already paired). Docs and the page
+  explain the unavoidable Android gates: per-browser **Install unknown apps**, Google Play Protect warnings/scans
+  (and Google data-sharing caveat), Samsung **Auto Blocker**, Android 13+ **Allow restricted settings** before
+  notification access, and Google's Android Developer Verification timelines/advanced flow. Pocketside cannot
+  bypass or pre-accept these gates, and a browser-installed app alone does not remove the adb/Wireless debugging
+  requirement for the helper and full setup.
+- **Publisher signing and migration.** New public tool `setup/publisher.py` (`key`, `release`, `verify`,
+  `fingerprint`) signs the downloadable APK with an offline publisher EC P-256 key using APK Signature Scheme v2
+  and emits `releases/<version>/` (`pocketside-<version>.apk`, `publisher-cert.pem`,
+  `publisher-cert.sha256`, `SHA256SUMS`, `SHA256SUMS.sig`) plus signed `latest.json`. `phone/download.json` is the
+  schema-1 placeholder (same fields as `latest.json`: schema, signed, version, version_code, apk, url, bytes,
+  sha256, signer_sha256, page_url, latest_url, certificate_url, certificate_sha256_url, checksums_url,
+  checksums_signature_url); versionCode for 0.2.0 is 200 by `phone/build.sh` (major*10000 + minor*100 + patch).
+  Setup classifies the installed app's certificate as local/publisher/other and states that a 0.1.x
+  per-computer-signed app cannot update in place to the publisher-signed 0.2.0 APK: uninstall the old app (app
+  data and old pairing erased), install 0.2.0 and re-pair; the package ID is unchanged. A local adb-pushed app
+  and the publisher-signed APK are different signers; the helper/adb pairing are separate; downgrade is refused.
+  Uninstall removes the app only when signed with this computer's key, so a browser-installed publisher-signed app
+  is left and named for removal by hand. No private publisher key is in the repository, CI or web host.
+- **Static download page and no-log hosting.** Private hosting files provide a
+  self-contained `index.html` template (inline CSS, system fonts, no JavaScript, cookies, analytics or external
+  requests) showing the version/versionCode, APK link, size, SHA-256, signer certificate fingerprint,
+  `sha256sum`/`openssl` verification commands, Android install gates, Developer Verification notice, migration
+  note and source/privacy links; a `latest.schema.json` matching the publisher metadata; a private publish
+  script with disk checks, checksum/signature/signer verification, same-filesystem staging, atomic rename in
+  order (versioned directory, `latest.json`, `index.html`), backup/rollback and current+one-previous retention;
+  and a Caddy site block snippet (static root `/var/www/pocketside`, security/cache/MIME headers, no `log`
+  directive). The site block has no access log configured or analytics; server/TLS/system operational logs
+  outside the block remain possible and are documented. Nothing is deployed or applied by this tree.
+- **Docs and tests.** `README.md`, `docs/setup.md`, `docs/privacy.md`, `docs/security.md`, `docs/limits.md`,
+  `docs/uninstall.md`, `SECURITY.md` and this changelog cover the wizard, terminal fallback, publisher
+  signing/migration, no-log hosting wording, Android/OEM gates and 0.2.0 untested status. Sealed tests cover the
+  QR encoder, wizard protocol/command/overlay, and updated bar routing/locks; `setup/publisher.py` and
+  `phone/download.json` land with the signing work package. 0.2.0 remains unreleased/experimental until release.
+
 ## 0.1.1 — experimental LAN update
 
 2026-12-31
@@ -45,11 +106,6 @@
   17 local-network permission flow were validated on a real phone. Still untested on a real phone: a full
   setup/bridge run over LAN and long background use. Limits: there is no mDNS/NSD discovery for the link and no
   camera QR scanner in the app (the link is opened by the phone's camera/QR app or pasted).
-
-## Planned for the next minor release (0.2.0)
-
-- Graphical computer-side onboarding with a QR code/link to download the phone app and help connect a phone
-  (0.1.1 keeps the guided terminal `pocketside setup`).
 
 ## 0.1.0 — experimental first release
 
